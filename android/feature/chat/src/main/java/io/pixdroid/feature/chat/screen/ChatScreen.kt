@@ -83,6 +83,7 @@ fun ChatScreen(
     onNavigateToSettings: () -> Unit = {},
     debugOn: suspend () -> Boolean = { false },
     debugText: suspend () -> String = { "" },
+    onBadRating: suspend (FeedbackEntry) -> Unit = {},
     viewModel: ChatViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
@@ -376,22 +377,30 @@ fun ChatScreen(
                 badRated?.let { bad ->
                     var debugAvailable by remember(bad.id) { mutableStateOf(false) }
                     LaunchedEffect(bad.id) { debugAvailable = runCatching { debugOn() }.getOrDefault(false) }
+                    fun record(reason: String, note: String): FeedbackEntry {
+                        val entry = feedbackEntryFor(bad, uiState.messages, -1, reason, note)
+                        FeedbackLog.record(context, entry)
+                        badRated = null
+                        return entry
+                    }
+                    fun teach(entry: FeedbackEntry) {
+                        scope.launch {
+                            runCatching { onBadRating(entry) }
+                                .onFailure { android.util.Log.w("ChatScreen", "Could not send the rating to learn from", it) }
+                        }
+                    }
                     FeedbackDialog(
                         debugAvailable = debugAvailable,
-                        onDismiss = { badRated = null },
-                        onSave = { reason, note ->
-                            FeedbackLog.record(context, feedbackEntryFor(bad, uiState.messages, -1, reason, note))
-                            badRated = null
-                        },
+                        onDismiss = { reason, note -> record(reason, note).let { if (note.isNotBlank()) teach(it) } },
+                        onSave = { reason, note -> teach(record(reason, note)) },
                         onSend = { reason, note, includeDebug ->
-                            FeedbackLog.record(context, feedbackEntryFor(bad, uiState.messages, -1, reason, note))
                             val msgs = uiState.messages
+                            teach(record(reason, note))
                             scope.launch {
                                 val log = if (includeDebug) runCatching { debugText() }.getOrNull() else null
                                 val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
                                 HandOff.share(context, HandOff.buildFeedbackText(reason, note, bad, msgs, log, version.orEmpty()))
                             }
-                            badRated = null
                         }
                     )
                 }

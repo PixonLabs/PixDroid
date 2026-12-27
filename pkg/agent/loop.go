@@ -65,6 +65,8 @@ type AgentLoop struct {
 	queueMessages   bool
 	showErrors      bool
 	showWarnings    bool
+	lessonMu        sync.Mutex     // one lesson at a time: held over read, model call and write
+	learning        sync.WaitGroup // background lesson calls in flight
 }
 
 type activeProcess struct {
@@ -243,6 +245,8 @@ func NewAgentLoop(cfg *config.Config, msgBus *bus.MessageBus, provider providers
 		toolsRegistry.Register(memoryTool)
 		subagentTools.Register(memoryTool)
 	}
+
+	contextBuilder.SetLessonsEnabled(cfg.Tools.Memory.Enabled && cfg.Tools.Memory.Learn)
 
 	skillTool := tools.NewSkillTool(contextBuilder.GetSkillsLoader())
 	toolsRegistry.Register(skillTool)
@@ -892,6 +896,7 @@ func (al *AgentLoop) runAgentLoop(ctx context.Context, opts processOptions) (str
 			al.sessions.AddMessage(opts.SessionKey, "assistant", "[silent]")
 		}
 		_ = al.sessions.Save(opts.SessionKey)
+		al.learnFromCorrection(opts, history)
 		if opts.EnableSummary {
 			al.maybeSummarize(opts.SessionKey, opts.Channel, opts.ChatID, locale)
 		}
@@ -911,6 +916,8 @@ func (al *AgentLoop) runAgentLoop(ctx context.Context, opts processOptions) (str
 	// 6. Save final assistant message to session
 	al.sessions.AddMessage(opts.SessionKey, "assistant", finalContent)
 	_ = al.sessions.Save(opts.SessionKey)
+
+	al.learnFromCorrection(opts, history) // before summarization can shorten the history
 
 	// 7. Optional: summarization
 	if opts.EnableSummary {
@@ -960,6 +967,7 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 	var ledger stepLedger              // every change tried this turn, and whether it worked
 	answered := false                  // false when the loop ran out of iterations
 	toolsCalled, corrected := false, false
+	var mistakes selfNotice // what this turn got wrong and then put right, to learn from
 
 	// Use locale from opts (set by processMessage), default to "en"
 	locale := opts.Locale
@@ -1178,6 +1186,7 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 				debuglog.Default.Addf("error", "reply claimed an action but no tool ran: %q", debuglog.Clip(finalContent, 160))
 				if !corrected && iteration < al.maxIterations {
 					corrected = true
+					mistakes.claimed(finalContent)
 					messages = append(messages, providers.Message{Role: "assistant", Content: finalContent},
 						providers.Message{Role: "user", Content: claimCorrection})
 					continue
@@ -1396,6 +1405,7 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 			al.thought(opts, toolThought(tc.Name, tc.Arguments, locale, toolResult.IsError || toolResult.Err != nil, time.Since(toolStart)))
 
 			failed := toolResult.IsError || toolResult.Err != nil
+			mistakes.tool(iteration, tc.Name, tc.Arguments, toolResult.ForLLM, failed)
 			stepFailed = stepFailed || failed
 			if !tools.ChangesSomething(tc.Name, tc.Arguments) {
 				allChanges = false
@@ -1505,6 +1515,11 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 
 	if !answered && len(ledger) > 0 {
 		finalContent = ledger.report(locale, i18n.Tf(locale, "agent.steps_max_rounds", iteration))
+	}
+
+	// A correction from the user is learned from in runAgentLoop instead; one lesson per turn is enough.
+	if ctx.Err() == nil && mistakes.text != "" && ownerChat(opts) && !correctsReply(opts.UserMessage) {
+		al.learn("noticed", "User request: "+clipRunes(opts.UserMessage, 600)+"\n"+mistakes.text, false)
 	}
 
 	return finalContent, calendarCardMarker(cardEvents), iteration, nil

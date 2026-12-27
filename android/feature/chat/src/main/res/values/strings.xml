@@ -55,10 +55,11 @@
     <string name="chat_ask_claude">Stuck? Ask Claude</string>
     <string name="suggest_daily_review">Show me my daily brief</string>
     <string name="feedback_title">What went wrong?</string>
-    <string name="feedback_note">Anything to add (optional)</string>
+    <string name="feedback_note">What should it have done?</string>
+    <string name="feedback_note_hint">Pix learns from this</string>
     <string name="feedback_send">Send to Claude</string>
     <string name="feedback_include_debug">Include the debug log (debug is on)</string>
-    <string name="feedback_skip">Save only</string>
+    <string name="feedback_skip">Save</string>
     <string-array name="feedback_reasons">
         <item>Wrong or made-up answer</item>
         <item>Used the wrong app or did the wrong action</item>

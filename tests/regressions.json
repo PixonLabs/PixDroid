@@ -1905,5 +1905,14 @@
     "cause": "A dropped speech service was treated as a failure.",
     "expect": "Listening restarts once without an error.",
     "selftest": "mic"
+  },
+  {
+    "id": "lessons-learn-from-mistakes",
+    "version": "4.13.0",
+    "type": "fix",
+    "title": "Pix repeated mistakes it had been corrected on",
+    "cause": "Corrections and ratings were never turned into anything the assistant reads.",
+    "expect": "A correction in the app saves a lesson; other channels cannot teach it.",
+    "go_test": "TestCorrectionIsLearnedOnlyFromTheApp"
   }
 ]

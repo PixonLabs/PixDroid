@@ -151,6 +151,7 @@ class MainActivity : ComponentActivity() {
                             onNavigateToSettings = { navController.navigate(NavRoutes.PREFERENCES) },
                             debugOn = { io.pixdroid.prefs.DebugReport.isOn(debugApi) },
                             debugText = { io.pixdroid.prefs.DebugReport.text(debugApi) },
+                            onBadRating = { debugApi.sendFeedback(it.reason, it.note, it.question, it.answer) },
                         )
                     }
                     composable(NavRoutes.VOICE_SETTINGS) {

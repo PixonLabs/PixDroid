@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -23,10 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.pixdroid.feature.chat.R
 
-/** Shown after a thumbs-down: pick what went wrong, add a note, and send the report to Claude. */
+/**
+ * Shown after a thumbs-down: say what it should have done and pick what went wrong. Save teaches Pix,
+ * "Send to Claude" also shares a report, and tapping outside records the rating (a written note still teaches).
+ */
 @Composable
 fun FeedbackDialog(
-    onDismiss: () -> Unit,
+    onDismiss: (reason: String, note: String) -> Unit,
     onSave: (reason: String, note: String) -> Unit,
     onSend: (reason: String, note: String, includeDebug: Boolean) -> Unit,
     debugAvailable: Boolean = false
@@ -36,10 +42,18 @@ fun FeedbackDialog(
     var note by remember { mutableStateOf("") }
     var includeDebug by remember { mutableStateOf(true) }
     AlertDialog(
-        onDismissRequest = { onSave(reasons[selected], note) },
+        onDismissRequest = { onDismiss(reasons[selected], note) },
         title = { Text(stringResource(R.string.feedback_title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text(stringResource(R.string.feedback_note)) },
+                    supportingText = { Text(stringResource(R.string.feedback_note_hint)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
                 reasons.forEachIndexed { i, label ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -49,12 +63,6 @@ fun FeedbackDialog(
                         Text(label)
                     }
                 }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.feedback_note)) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
                 if (debugAvailable) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -67,8 +75,10 @@ fun FeedbackDialog(
             }
         },
         confirmButton = {
+            Button(onClick = { onSave(reasons[selected], note) }) { Text(stringResource(R.string.feedback_skip)) }
+        },
+        dismissButton = {
             TextButton(onClick = { onSend(reasons[selected], note, debugAvailable && includeDebug) }) { Text(stringResource(R.string.feedback_send)) }
         },
-        dismissButton = { TextButton(onClick = { onSave(reasons[selected], note) }) { Text(stringResource(R.string.feedback_skip)) } },
     )
 }

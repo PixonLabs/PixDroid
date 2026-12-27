@@ -28,6 +28,7 @@ type ContextBuilder struct {
 	enabledChannels   []string            // Active communication channels
 	memoryToolEnabled bool                // Whether memory tool is registered
 	userStore         *UserStore          // User directory
+	lessonsEnabled    bool                // Whether learned lessons go into the prompt
 	userName          func() string       // Live getter for what the user wants to be called
 }
 
@@ -83,6 +84,11 @@ func (cb *ContextBuilder) SetEnabledChannels(channels []string) {
 // When disabled, the system prompt switches to file-path-based memory instructions.
 func (cb *ContextBuilder) SetMemoryToolEnabled(enabled bool) {
 	cb.memoryToolEnabled = enabled
+}
+
+// SetLessonsEnabled sets whether the lessons learned from mistakes go into the system prompt.
+func (cb *ContextBuilder) SetLessonsEnabled(enabled bool) {
+	cb.lessonsEnabled = enabled
 }
 
 // SetUserStore sets the user store for user directory context in prompts.
@@ -416,6 +422,13 @@ Use the mcp tool to discover and call server tools.
 	memoryContext := cb.memory.GetMemoryContext()
 	if memoryContext != "" {
 		parts = append(parts, "# Memory\n\n"+memoryContext)
+	}
+
+	// 13b. Lessons learned from earlier mistakes
+	if cb.lessonsEnabled {
+		if section := lessonsSection(cb.memory.ReadLessons()); section != "" {
+			parts = append(parts, section)
+		}
 	}
 
 	// 14. Calendar end times, then Silent Reply Instructions

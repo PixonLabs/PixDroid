@@ -457,6 +457,7 @@ type AndroidToolsConfig struct {
 
 type MemoryToolsConfig struct {
 	Enabled bool `json:"enabled" label:"Enabled" env:"PIXDROID_TOOLS_MEMORY_ENABLED"`
+	Learn   bool `json:"learn" label:"Learn from mistakes" env:"PIXDROID_TOOLS_MEMORY_LEARN"`
 }
 
 type ToolsConfig struct {
@@ -537,6 +538,7 @@ func DefaultConfig() *Config {
 			Android: DefaultAndroidToolsConfig(),
 			Memory: MemoryToolsConfig{
 				Enabled: true,
+				Learn:   true,
 			},
 			Web: WebToolsConfig{
 				Brave: BraveConfig{

@@ -110,6 +110,19 @@ class ConfigApiClient(private val settingsStore: GatewaySettingsStore, private v
         return resp["translation"]?.let { (it as kotlinx.serialization.json.JsonPrimitive).content }.orEmpty()
     }
 
+    /** A thumbs-down, with what it should have done, for the backend to learn from. */
+    suspend fun sendFeedback(reason: String, shouldHave: String, question: String, answer: String) {
+        client.post("$baseUrl/api/feedback") {
+            contentType(ContentType.Application.Json)
+            setBody(JsonObject(mapOf(
+                "reason" to kotlinx.serialization.json.JsonPrimitive(reason),
+                "should_have" to kotlinx.serialization.json.JsonPrimitive(shouldHave),
+                "question" to kotlinx.serialization.json.JsonPrimitive(question),
+                "answer" to kotlinx.serialization.json.JsonPrimitive(answer),
+            )))
+        }.ensureSuccess()
+    }
+
     /** Asks the backend whether [text] describes an event. Returns null when it does not. */
     suspend fun extractEvent(text: String, nowLocal: String, imageDataUrl: String? = null, fileBase64: String? = null, fileName: String = "", fileMime: String = ""): JsonObject? {
         val body = kotlinx.serialization.json.buildJsonObject {

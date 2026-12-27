@@ -597,6 +597,7 @@ func gatewayCmd() {
 			})
 
 		agentLoop.SetChannelManager(channelManager)
+		gwServer.SetFeedback(agentLoop.LearnFromRating)
 
 		cronService = setupCronTool(agentLoop, msgBus, cfg.WorkspacePath(), cfg.DataPath(), cfg.Agents.Defaults.RestrictToWorkspace, cfg.Tools.Exec.Enabled)
 

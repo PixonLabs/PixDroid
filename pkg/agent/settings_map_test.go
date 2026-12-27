@@ -19,12 +19,17 @@ func TestSettingReply(t *testing.T) {
 		"how do I change the accent colour?":                  "Accent colour",
 		"איפה ההגדרה של מצב כהה":                              "Look > Theme",
 		"איך מסתירים את התראת הרקע":                           "Hide the background service notification",
+		"where are the lessons?":                              "Preferences > Memory",
+		"What did you learn?":                                 "Preferences > Memory",
+		"learn from mistakes":                                 "Preferences > Memory",
+		"where can I turn off learn from mistakes":            "Preferences > Memory",
+		"איפה הלקחים":                                         "Preferences > Memory",
 	} {
 		got, ok := settingReply(q)
 		assert.True(t, ok, q)
 		assert.Contains(t, got, want, q)
 	}
-	for _, q := range []string{"where is the nearest gas station", "where is my calendar event", "how do I set an alarm", "change the voice of the story", "where did I leave my phone"} {
+	for _, q := range []string{"where is the nearest gas station", "where is my calendar event", "how do I set an alarm", "change the voice of the story", "where did I leave my phone", "where are my piano lessons", "what did you learn about the Romans"} {
 		got, ok := settingReply(q)
 		assert.False(t, ok, "%s -> %s", q, got)
 	}

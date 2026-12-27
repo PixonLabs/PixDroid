@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/JoyBoy0110/pixdroid/pkg/events"
@@ -22,6 +23,7 @@ type Server struct {
 	translator func(ctx context.Context, text, from, to string) (string, error)
 	routines   *routines.Store
 	models     ModelController
+	feedback   atomic.Pointer[FeedbackFunc] // set while the server is already serving
 	extractor  func(ctx context.Context, text, image string, now time.Time) (events.Event, error)
 }
 
@@ -43,6 +45,12 @@ func (s *Server) SetTranslator(fn func(ctx context.Context, text, from, to strin
 func (s *Server) SetEventExtractor(fn func(ctx context.Context, text, image string, now time.Time) (events.Event, error)) {
 	s.extractor = fn
 }
+
+// FeedbackFunc takes a rated answer from the app, to learn from. It must not block.
+type FeedbackFunc func(reason, shouldHave, question, answer string)
+
+// SetFeedback installs the function behind POST /api/feedback.
+func (s *Server) SetFeedback(fn FeedbackFunc) { s.feedback.Store(&fn) }
 
 // SetRoutines gives the gateway the routines store behind GET/PUT /api/routines.
 func (s *Server) SetRoutines(r *routines.Store) { s.routines = r }
@@ -70,6 +78,7 @@ func (s *Server) Start() error {
 	mux.HandleFunc("GET /api/routines", s.authMiddleware(s.handleGetRoutines))
 	mux.HandleFunc("PUT /api/routines", s.authMiddleware(s.handlePutRoutines))
 	mux.HandleFunc("POST /api/translate", s.authMiddleware(s.handleTranslate))
+	mux.HandleFunc("POST /api/feedback", s.authMiddleware(s.handleFeedback))
 	mux.HandleFunc("POST /api/setup/init", s.handleSetupInit)
 	mux.HandleFunc("PUT /api/setup/complete", s.authMiddleware(s.handleSetupComplete))
 

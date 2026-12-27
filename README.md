@@ -414,6 +414,11 @@ PixDroid started as a fork of [ClawDroid](https://github.com/KarakuriAgent/clawd
 - **Tidier "You and accounts"**: your name, Google sign-in, one Gmail switch, one Drive switch and where chats are saved are in one card. The "Connected accounts" list is gone.
 - **Faster mail**: the inbox list is read in one request instead of one per email.
 
+### 4.13.0
+- **Pix learns from its mistakes.** When you correct it, rate an answer 👎, or it fixes a failed step itself, it writes itself a short rule and follows it from then on.
+- **Tell it what it should have done**: the 👎 window has a field for it. "Save" teaches Pix, "Send to Claude" also shares a report.
+- **Preferences → Memory → Lessons**: read, fix or delete the rules, or turn "Learn from mistakes" off.
+
 ### 4.12.1
 - **"Reminder in 2 minutes saying ..." works**, and Pix no longer says something was set when nothing was done.
 - **"Where do I hide the wake up notification?"** shows the right setting.

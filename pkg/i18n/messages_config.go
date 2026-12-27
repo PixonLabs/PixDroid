@@ -75,11 +75,12 @@ func init() {
 		"config.Max Requests Per Minute":   "1分あたりの最大リクエスト数",
 
 		// Tools
-		"config.Web Search":  "Web検索",
-		"config.Shell Exec":  "シェル実行",
-		"config.Android":     "Android",
-		"config.Memory":      "メモリ",
-		"config.MCP Servers": "MCPサーバー",
+		"config.Web Search":          "Web検索",
+		"config.Shell Exec":          "シェル実行",
+		"config.Android":             "Android",
+		"config.Memory":              "メモリ",
+		"config.MCP Servers":         "MCPサーバー",
+		"config.Learn from mistakes": "失敗から学ぶ",
 
 		// Web search sub
 		"config.Brave Search": "Brave検索",
@@ -221,6 +222,7 @@ func configLabelsEN() map[string]string {
 		"config.Android":                   "Android",
 		"config.Memory":                    "Memory",
 		"config.MCP Servers":               "MCP Servers",
+		"config.Learn from mistakes":       "Learn from mistakes",
 		"config.Brave Search":              "Brave Search",
 		"config.DuckDuckGo":                "DuckDuckGo",
 		"config.Max Results":               "Max Results",

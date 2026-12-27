@@ -27,7 +27,7 @@ var settingsMap = []setting{
 	{"AI models", "Vision: this model reads pictures", "vision model|picture model|image model|מודל ראייה"},
 	{"Voice", "", "voice|speech speed|speed|pitch|tts|text to speech|קול|הקראה"},
 	{"Assistant modes", "", "assistant mode|modes|driving mode|workout mode|מצב נהיגה|מצבים"},
-	{"Memory", "", "memory|what you remember|זיכרון"},
+	{"Memory", "", "memory|what you remember|learn from mistake|זיכרון|לקחים"},
 	{"Pop-up and side key", "When Pix opens", "overlay|chat panel|overlay look|חלון העוזר"},
 	{"Pop-up and side key", "Microphone", "tap to talk|keep listening|overlay microphone"},
 	{"Pop-up and side key", "Read answers aloud", "read aloud|answers aloud|replies aloud|speak replies|stop talking|הקראת תשובות"},
@@ -90,11 +90,19 @@ func hasAny(text string, list []string) bool {
 	return false
 }
 
+// lessonQuestions ask for the lessons list without any of the usual "where is the setting" words.
+var lessonQuestions = []string{"where are the lessons", "where are your lessons", "what did you learn", "learn from mistakes", "איפה הלקחים", "מה למדת"}
+
 // settingReply answers "where is the setting for X" without a model, so it works offline.
 func settingReply(text string) (string, bool) {
 	t := words(text)
 	if len(strings.Fields(t)) > 16 {
 		return "", false
+	}
+	for _, q := range lessonQuestions {
+		if t == words(q) {
+			return "Preferences > Memory", true
+		}
 	}
 	named := hasAny(t, namedWords)
 	asked := hasAny(t, whereWords) && (named || hasAny(t, changeWords))
