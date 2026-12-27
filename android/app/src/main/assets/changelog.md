@@ -280,6 +280,9 @@
 - **Tidier "You and accounts"**: your name, Google sign-in, one Gmail switch, one Drive switch and where chats are saved are in one card. The "Connected accounts" list is gone.
 - **Faster mail**: the inbox list is read in one request instead of one per email.
 
+### 4.13.1
+- **Ignored apps are now ignored for "Next alarm" too.** An alarm set by an app you ignore (for example Modes and Routines) no longer shows in the brief, its widgets or the summary.
+
 ### 4.13.0
 - **Pix learns from its mistakes.** When you correct it, rate an answer 👎, or it fixes a failed step itself, it writes itself a short rule and follows it from then on.
 - **Tell it what it should have done**: the 👎 window has a field for it. "Save" teaches Pix, "Send to Claude" also shares a report.

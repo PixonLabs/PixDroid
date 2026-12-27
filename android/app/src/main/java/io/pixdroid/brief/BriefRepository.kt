@@ -106,7 +106,10 @@ object BriefRepository {
         val showDayOffset = if (tomorrow) 1 else 0
         val events = if (calOk) runCatching { events(app, showDayOffset) }.getOrDefault(emptyList()) else emptyList()
         val nowMs = System.currentTimeMillis()
+        val ignored = prefs.briefIgnoredApps
+        // Android reports only the earliest alarm, so while an ignored app's is first there is none to show.
         val next = runCatching { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).nextAlarmClock }.getOrNull()
+            ?.takeUnless { it.showIntent?.creatorPackage in ignored }
         val alarm = next?.let { alarmLabel(it.triggerTime, nowMs) }
         val alarmFrom = next?.showIntent?.creatorPackage?.let { alarmSource(app, it) }
         val reminders = runCatching {
@@ -115,7 +118,6 @@ object BriefRepository {
                 r.text to "$d $t"
             }
         }.getOrDefault(emptyList())
-        val ignored = prefs.briefIgnoredApps
         val recent = NotificationStore.snapshot().filter { it.timeMs >= nowMs - 12 * 3600_000L && it.packageName !in ignored }
         val counts = recent.groupingBy { it.appLabel }.eachCount()
         val msg = runCatching { latestBrief(GlobalContext.get().get<MessageDao>().getRecentMessages(Conversation.DAILY_REVIEW_ID, BRIEF_SEARCH).first()) }.getOrNull()

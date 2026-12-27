@@ -98,8 +98,9 @@ private fun IgnoredApps(prefs: PixPrefs) {
             val pm = context.packageManager
             val launchable = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                 .map { it.activityInfo.packageName }
-            // Apps without an icon can still send alerts, so add whoever sent one and whatever is already ignored.
-            (launchable + NotificationStore.snapshot().map { it.packageName } + ignored).distinct()
+            // Apps without an icon can still send alerts or set alarms, so add those and whatever is already ignored.
+            val alarmApp = context.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.showIntent?.creatorPackage
+            (launchable + NotificationStore.snapshot().map { it.packageName } + ignored + listOfNotNull(alarmApp)).distinct()
                 .filter { it != context.packageName }
                 .map { pkg -> pkg to (runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull() ?: pkg) }
                 // Ignored ones first, as they were when the list opened.

@@ -1941,5 +1941,14 @@
     "cause": "Nothing told the model to use the IDs it had just received.",
     "expect": "move_events is told to use them, and a move that worked is answered without a second model call.",
     "go_test": "TestMoveRepliesWithoutSecondCall"
+  },
+  {
+    "id": "brief-ignored-app-alarm",
+    "version": "4.13.1",
+    "type": "fix",
+    "title": "An ignored app's alarm still showed in the daily brief",
+    "cause": "The ignore list only filtered notifications, not the Next alarm card.",
+    "expect": "With the app that set the next alarm ticked under Ignore alerts from apps, the brief and widgets show no alarm from it.",
+    "selftest": "next_alarm"
   }
 ]
