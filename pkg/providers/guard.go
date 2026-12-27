@@ -18,7 +18,17 @@ import (
 //   - ChatStream: the first attempt is cut only if no text or tool data has arrived within
 //     `after`; once the model is producing output it is never interrupted.
 //
-// Only one retry is made, so the worst case is `after` of extra waiting.
+// Only one retry is made, so the worst case is `after` of extra waiting. When the Manager has another model
+// ready (see swapOnStall) there is no retry: an overloaded model just stalls again, so the next one gets the turn.
+type swapOnStallKey struct{}
+
+// errStalled is a cut attempt handed back to the Manager. "timed out" makes it swappable.
+var errStalled = errors.New("model call timed out with no answer")
+
+func swapOnStall(ctx context.Context) context.Context {
+	return context.WithValue(ctx, swapOnStallKey{}, true)
+}
+
 type guarded struct {
 	inner LLMProvider
 	after time.Duration
@@ -51,6 +61,9 @@ func (g *guarded) Chat(ctx context.Context, messages []Message, tools []ToolDefi
 	if err == nil || !slowAttempt(ctx, actx, err) {
 		return resp, err
 	}
+	if ctx.Value(swapOnStallKey{}) != nil {
+		return nil, errStalled
+	}
 	debuglog.Default.Addf("slow", "model call stalled for %s; asking again", time.Since(start).Round(time.Millisecond))
 	return g.inner.Chat(ctx, messages, tools, model, options)
 }
@@ -78,6 +91,9 @@ func (g *guardedStream) ChatStream(ctx context.Context, messages []Message, tool
 	cancel()
 	if err == nil || ctx.Err() != nil || !stalled.Load() || gotOutput.Load() {
 		return resp, err
+	}
+	if ctx.Value(swapOnStallKey{}) != nil {
+		return nil, errStalled
 	}
 	debuglog.Default.Addf("slow", "model produced nothing for %s; asking again", time.Since(start).Round(time.Millisecond))
 	return g.stream.ChatStream(ctx, messages, tools, model, options, func(d string) {

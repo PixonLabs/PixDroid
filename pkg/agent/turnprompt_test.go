@@ -33,7 +33,7 @@ func TestOldToolResultsAreShortened(t *testing.T) {
 func TestClockGoesInFrontOfTheLastUserMessage(t *testing.T) {
 	msgs := []providers.Message{{Role: "system", Content: "s"}, {Role: "user", Content: "hi"}}
 	out := withClock(msgs, time.Now())
-	if !strings.HasPrefix(out[1].Content, "[Current time:") || !strings.HasSuffix(out[1].Content, "hi") || msgs[1].Content != "hi" {
+	if !strings.HasPrefix(out[1].Content, "[App note") || !strings.HasSuffix(out[1].Content, "hi") || msgs[1].Content != "hi" {
 		t.Fatalf("got %q", out[1].Content)
 	}
 }

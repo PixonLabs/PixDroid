@@ -127,10 +127,10 @@ func jobFor(sec string) (partJob, bool) {
 			fetch: func(ctx context.Context, in ComposeInput) (string, error) {
 				loc, err := in.Exec(ctx, "android", map[string]interface{}{"action": "get_current_location"})
 				if lat, lon, ok := parseLatLon(loc); err == nil && ok {
-					return in.Exec(ctx, "weather", map[string]interface{}{"latitude": lat, "longitude": lon})
+					return in.Exec(ctx, "weather", map[string]interface{}{"latitude": lat, "longitude": lon, "days": 1})
 				}
 				if c := strings.TrimSpace(in.City); c != "" {
-					return in.Exec(ctx, "weather", map[string]interface{}{"city": c})
+					return in.Exec(ctx, "weather", map[string]interface{}{"city": c, "days": 1})
 				}
 				return "", fmt.Errorf("the phone's location is not available")
 			},

@@ -414,6 +414,14 @@ PixDroid started as a fork of [ClawDroid](https://github.com/KarakuriAgent/clawd
 - **Tidier "You and accounts"**: your name, Google sign-in, one Gmail switch, one Drive switch and where chats are saved are in one card. The "Connected accounts" list is gone.
 - **Faster mail**: the inbox list is read in one request instead of one per email.
 
+### 4.13.2
+- **"Try again" works.** Pix now knows you mean your last real question and answers it again.
+- **Weather for tomorrow and later** comes from the same forecast as the brief card, not a web search.
+- **No more lists of dates** from a note that was meant for Pix only.
+- **Meetings** are looked up in your calendar before Pix states them.
+- **Faster** when a model is stuck: the next one takes over.
+- The "Memory threshold reached" message is gone. The cleanup happens quietly.
+
 ### 4.13.1
 - **Ignored apps are now ignored for "Next alarm" too.** An alarm set by an app you ignore (for example Modes and Routines) no longer shows in the brief, its widgets or the summary.
 

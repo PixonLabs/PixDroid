@@ -898,7 +898,7 @@ func (al *AgentLoop) runAgentLoop(ctx context.Context, opts processOptions) (str
 		_ = al.sessions.Save(opts.SessionKey)
 		al.learnFromCorrection(opts, history)
 		if opts.EnableSummary {
-			al.maybeSummarize(opts.SessionKey, opts.Channel, opts.ChatID, locale)
+			al.maybeSummarize(opts.SessionKey)
 		}
 		return reply, nil
 	}
@@ -921,7 +921,7 @@ func (al *AgentLoop) runAgentLoop(ctx context.Context, opts processOptions) (str
 
 	// 7. Optional: summarization
 	if opts.EnableSummary {
-		al.maybeSummarize(opts.SessionKey, opts.Channel, opts.ChatID, locale)
+		al.maybeSummarize(opts.SessionKey)
 	}
 
 	// Only the app can draw the calendar card; other channels get plain text.
@@ -1596,7 +1596,7 @@ func (al *AgentLoop) updateToolContexts(channel, chatID string, metadata map[str
 }
 
 // maybeSummarize triggers summarization if the session history exceeds thresholds.
-func (al *AgentLoop) maybeSummarize(sessionKey, channel, chatID, locale string) {
+func (al *AgentLoop) maybeSummarize(sessionKey string) {
 	newHistory := al.sessions.GetHistory(sessionKey)
 	tokenEstimate := al.estimateTokens(newHistory)
 	// Small plans refuse long requests well before the context window fills.
@@ -1606,15 +1606,6 @@ func (al *AgentLoop) maybeSummarize(sessionKey, channel, chatID, locale string) 
 		if _, loading := al.summarizing.LoadOrStore(sessionKey, true); !loading {
 			go func() {
 				defer al.summarizing.Delete(sessionKey)
-				// Notify user about optimization if not an internal channel
-				if !constants.IsInternalChannel(channel) && al.showWarnings {
-					al.bus.PublishOutbound(bus.OutboundMessage{
-						Channel: channel,
-						ChatID:  chatID,
-						Content: i18n.T(locale, "agent.memory_threshold_warning"),
-						Type:    "warning",
-					})
-				}
 				al.summarizeSession(sessionKey)
 			}()
 		}
@@ -2016,7 +2007,7 @@ func (al *AgentLoop) focusAndroidTools(messages []providers.Message, used map[st
 func recentUserTexts(messages []providers.Message) []string {
 	var recent []string
 	for i := len(messages) - 1; i >= 0 && len(recent) < 2; i-- {
-		if messages[i].Role == "user" && messages[i].Content != "" {
+		if messages[i].Role == "user" && messages[i].Content != "" && !isRetry(messages[i].Content) {
 			recent = append(recent, messages[i].Content)
 		}
 	}

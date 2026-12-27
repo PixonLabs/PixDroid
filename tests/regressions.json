@@ -1950,5 +1950,59 @@
     "cause": "The ignore list only filtered notifications, not the Next alarm card.",
     "expect": "With the app that set the next alarm ticked under Ignore alerts from apps, the brief and widgets show no alarm from it.",
     "selftest": "next_alarm"
+  },
+  {
+    "id": "app-note-read-as-user-text",
+    "version": "4.13.2",
+    "type": "fix",
+    "title": "Pix listed 14 dates the user never sent",
+    "cause": "The clock note sat inside the user's message with nothing saying it was not theirs.",
+    "expect": "The note says the user did not write it and it is never quoted.",
+    "go_test": "TestAppNoteIsNotTheUsersText"
+  },
+  {
+    "id": "try-again-lost-request",
+    "version": "4.13.2",
+    "type": "fix",
+    "title": "\"try again\" answered something else",
+    "cause": "Nothing told the model the last answer was wrong or which request to redo.",
+    "expect": "A bare try again carries the earlier requests and keeps their tools.",
+    "go_test": "TestTryAgainKeepsTheRealRequest"
+  },
+  {
+    "id": "weather-tool-today-only",
+    "version": "4.13.2",
+    "type": "fix",
+    "title": "Tomorrow's weather was wrong",
+    "cause": "The weather tool fetched only today, so the model searched the web and guessed.",
+    "expect": "The weather tool returns later days.",
+    "go_test": "TestWeatherTool_LaterDays"
+  },
+  {
+    "id": "meetings-without-lookup",
+    "version": "4.13.2",
+    "type": "fix",
+    "title": "Meetings stated without a calendar lookup",
+    "cause": "No rule required a lookup, and short follow-ups were misread.",
+    "expect": "The prompt has both rules.",
+    "go_test": "TestFollowUpAndCalendarRules"
+  },
+  {
+    "id": "stalled-model-asked-again",
+    "version": "4.13.2",
+    "type": "fix",
+    "title": "A stuck model was asked twice",
+    "cause": "The slow-call guard retried the same model while another was ready.",
+    "expect": "A stalled model hands over to the next one.",
+    "go_test": "TestStalledModelIsSkippedForTheNextOne"
+  },
+  {
+    "id": "memory-warning-in-chat",
+    "version": "4.13.2",
+    "type": "fix",
+    "title": "\"Memory threshold reached\" appeared as a chat reply",
+    "cause": "History cleanup announced itself as a message.",
+    "expect": "Summarizing posts nothing.",
+    "go_test": "TestSummarizingPostsNothingInTheChat"
   }
 ]

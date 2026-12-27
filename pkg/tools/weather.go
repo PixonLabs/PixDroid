@@ -7,9 +7,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
+
+const defaultForecastDays = 3 // today, tomorrow and the day after, without spending tokens on two weeks
 
 // WeatherTool reads the forecast from Open-Meteo (free, no API key).
 type WeatherTool struct {
@@ -29,7 +32,7 @@ func NewWeatherTool() *WeatherTool {
 func (t *WeatherTool) Name() string { return "weather" }
 
 func (t *WeatherTool) Description() string {
-	return "Current weather and today's forecast (temperature, conditions, rain chance). Give latitude and longitude (for example from the android get_current_location action) or a city name."
+	return "Current weather and the daily forecast (temperature, conditions, rain chance) for up to 16 days; use it, not a web search, for tomorrow or later dates. Give latitude and longitude (for example from the android get_current_location action) or a city name."
 }
 
 func (t *WeatherTool) Parameters() map[string]interface{} {
@@ -39,6 +42,7 @@ func (t *WeatherTool) Parameters() map[string]interface{} {
 			"latitude":  map[string]interface{}{"type": "number", "description": "Latitude"},
 			"longitude": map[string]interface{}{"type": "number", "description": "Longitude"},
 			"city":      map[string]interface{}{"type": "string", "description": "City name, used when coordinates are not given"},
+			"days":      map[string]interface{}{"type": "integer", "description": "Days to forecast including today, 1-16 (default 3)"},
 		},
 	}
 }
@@ -118,7 +122,14 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 	q.Set("current", "temperature_2m,apparent_temperature,weather_code,wind_speed_10m")
 	q.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
 	q.Set("timezone", "auto")
-	q.Set("forecast_days", "1")
+	days := defaultForecastDays
+	switch n := args["days"].(type) {
+	case float64:
+		days = int(n)
+	case int:
+		days = n
+	}
+	q.Set("forecast_days", strconv.Itoa(min(max(days, 1), 16)))
 
 	var f struct {
 		Current struct {
@@ -128,6 +139,7 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 			WindKmh float64 `json:"wind_speed_10m"`
 		} `json:"current"`
 		Daily struct {
+			Time []string  `json:"time"`
 			Code []int     `json:"weather_code"`
 			Max  []float64 `json:"temperature_2m_max"`
 			Min  []float64 `json:"temperature_2m_min"`
@@ -153,6 +165,17 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 	fmt.Fprintf(&b, "Today: %s, high %.0f°C, low %.0f°C", today, f.Daily.Max[0], f.Daily.Min[0])
 	if len(f.Daily.Rain) > 0 {
 		fmt.Fprintf(&b, ", chance of rain %.0f%%", f.Daily.Rain[0])
+	}
+	d := f.Daily
+	for i := 1; i < min(len(d.Time), len(d.Code), len(d.Max), len(d.Min)); i++ {
+		day, err := time.Parse("2006-01-02", d.Time[i])
+		if err != nil {
+			continue
+		}
+		fmt.Fprintf(&b, "\n%s: %s, high %.0f°C, low %.0f°C", day.Format("Mon 2006-01-02"), describeWeather(d.Code[i]), d.Max[i], d.Min[i])
+		if i < len(d.Rain) {
+			fmt.Fprintf(&b, ", chance of rain %.0f%%", d.Rain[i])
+		}
 	}
 	return NewToolResult(b.String())
 }

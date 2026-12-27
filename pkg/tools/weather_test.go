@@ -63,3 +63,24 @@ func TestWeatherTool_CityAndErrors(t *testing.T) {
 		t.Error("out-of-range coordinates should error")
 	}
 }
+
+func TestWeatherTool_LaterDays(t *testing.T) {
+	asked := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.URL.Query().Get("forecast_days")
+		_, _ = w.Write([]byte(`{"current":{"temperature_2m":10,"apparent_temperature":10,"weather_code":1},
+			"daily":{"time":["2026-12-27","2026-12-28"],"weather_code":[2,95],"temperature_2m_max":[20,16],"temperature_2m_min":[8,12],"precipitation_probability_max":[0,80]}}`))
+	}))
+	defer srv.Close()
+	tool := NewWeatherTool()
+	tool.baseURL = srv.URL
+	for days, want := range map[interface{}]string{nil: "3", 1: "1", 40.0: "16"} {
+		res := tool.Execute(context.Background(), map[string]interface{}{"latitude": 32.0, "longitude": 34.0, "days": days})
+		if res.IsError || asked != want {
+			t.Fatalf("days=%v asked=%s result=%s", days, asked, res.ForLLM)
+		}
+		if tomorrow := "Mon 2026-12-28: thunderstorm, high 16°C, low 12°C, chance of rain 80%"; !strings.Contains(res.ForLLM, tomorrow) {
+			t.Errorf("missing tomorrow: %s", res.ForLLM)
+		}
+	}
+}

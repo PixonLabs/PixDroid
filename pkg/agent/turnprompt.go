@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -30,17 +32,43 @@ func trimOldToolResults(history []providers.Message, keepLast bool) []providers.
 	return out
 }
 
-// withClock puts the time in front of the latest user message of the outgoing copy. It changes every
-// minute, so keeping it out of the system prompt leaves the prompt and history cacheable.
+// reRetry is a message that only asks for another try, so it names no request of its own.
+var reRetry = regexp.MustCompile(`(?i)^(?:\[[^\]]*\]:\s*)?(?:please )?(?:try (?:(?:that|it) )?again|again|retry|redo(?: (?:that|it))?|one more time|נסה שוב|תנסה שוב|נסי שוב|תנסי שוב|שוב|もう一度|やり直して)(?: please)?[.!? ]*$`)
+
+func isRetry(text string) bool { return reRetry.MatchString(strings.TrimSpace(text)) }
+
+// retryNote tells the model what a bare "try again" is about. The thumbs-down is not part of the history.
+func retryNote(messages []providers.Message, last int) string {
+	var asked []string
+	for i := last - 1; i >= 0 && len(asked) < 2; i-- {
+		if m := messages[i]; m.Role == "user" && m.Content != "" && !isRetry(m.Content) && !strings.HasPrefix(m.Content, "Daily brief.") {
+			asked = append([]string{fmt.Sprintf("%q", clipRunes(m.Content, 200))}, asked...)
+		}
+	}
+	if len(asked) == 0 {
+		return ""
+	}
+	return "\nThe user is saying your last answer was wrong. Their requests before this, oldest first: " + strings.Join(asked, ", then ") +
+		". Work out what they want and answer it again, with tools for any fact. Do not repeat the last answer."
+}
+
+// withClock puts an app note with the time in front of the latest user message of the outgoing copy. It changes
+// every minute, so keeping it out of the system prompt leaves the prompt and history cacheable. The note says it
+// is not the user's text: a model once listed its dates back as if the user had sent them.
 func withClock(messages []providers.Message, now time.Time) []providers.Message {
 	for i := len(messages) - 1; i >= 0; i-- {
 		if messages[i].Role != "user" {
 			continue
 		}
 		out := append([]providers.Message(nil), messages...)
-		out[i].Content = "[Current time: " + now.Format("2006-01-02 15:04 MST (Monday)") +
+		note := "[App note from PixDroid. The user did not write this and cannot see it: never quote or list it." +
+			"\nCurrent time: " + now.Format("2006-01-02 15:04 MST (Monday)") +
 			"\nNext 14 days: " + upcomingDays(now) +
-			"\nTake dates from this list; never count weekdays yourself.]\n" + out[i].Content
+			"\nTake dates from this list; never count weekdays yourself."
+		if isRetry(out[i].Content) {
+			note += retryNote(out, i)
+		}
+		out[i].Content = note + "]\n" + out[i].Content
 		return out
 	}
 	return messages

@@ -229,6 +229,13 @@ func (m *Manager) markFailed(name string, err error) {
 	m.mu.Unlock()
 }
 
+// ready reports a model that is not on hold.
+func (m *Manager) ready(name string) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return !time.Now().Before(m.cool[name])
+}
+
 func (m *Manager) clearCooldown(name string) {
 	m.mu.Lock()
 	delete(m.cool, name)
@@ -252,7 +259,7 @@ func (e entry) pick(messages []Message) LLMProvider {
 }
 
 func (m *Manager) Chat(ctx context.Context, messages []Message, tools []ToolDefinition, model string, options map[string]interface{}) (*LLMResponse, error) {
-	return m.run(ctx, func(e entry) (*LLMResponse, bool, error) {
+	return m.run(ctx, func(ctx context.Context, e entry) (*LLMResponse, bool, error) {
 		resp, err := e.pick(messages).Chat(ctx, messages, tools, model, options)
 		return resp, false, err
 	})
@@ -260,14 +267,18 @@ func (m *Manager) Chat(ctx context.Context, messages []Message, tools []ToolDefi
 
 // run tries the models in order. attempt returns the reply, whether text already reached the user, and the
 // error. When every model is busy it waits once (cancellable) and goes through the list again.
-func (m *Manager) run(ctx context.Context, attempt func(entry) (*LLMResponse, bool, error)) (*LLMResponse, error) {
+func (m *Manager) run(ctx context.Context, attempt func(context.Context, entry) (*LLMResponse, bool, error)) (*LLMResponse, error) {
 	for pass := 0; ; pass++ {
 		var fails []string
 		var lastErr, busy error
 		hint := time.Duration(-1)
 		list := m.order(ctx)
 		for i, e := range list {
-			resp, shown, err := attempt(e)
+			actx := ctx
+			if i < len(list)-1 && m.ready(list[i+1].name) {
+				actx = swapOnStall(ctx)
+			}
+			resp, shown, err := attempt(actx, e)
 			if err == nil && !shown && isEmptyReply(resp) && i < len(list)-1 && ctx.Err() == nil {
 				err = fmt.Errorf("%w (finish reason %q)", errEmptyReply, resp.FinishReason)
 			}
@@ -287,7 +298,8 @@ func (m *Manager) run(ctx context.Context, attempt func(entry) (*LLMResponse, bo
 				return nil, m.explain(err, fails)
 			}
 			wait, hinted := retryHint(err)
-			if !tooLarge(err) { // the next, smaller request fits: no reason to skip this model for it
+			// A smaller request fits after a 413, and a stall is random: neither is a reason to skip this model later.
+			if !tooLarge(err) && !errors.Is(err, errStalled) {
 				m.markFailed(e.name, err)
 			}
 			if Transient(err) {
@@ -385,7 +397,7 @@ func (m *Manager) logNoSwap(err error, tried int) {
 }
 
 func (m *Manager) ChatStream(ctx context.Context, messages []Message, tools []ToolDefinition, model string, options map[string]interface{}, onDelta func(string)) (*LLMResponse, error) {
-	return m.run(ctx, func(e entry) (*LLMResponse, bool, error) {
+	return m.run(ctx, func(ctx context.Context, e entry) (*LLMResponse, bool, error) {
 		var gotOutput atomic.Bool
 		p := e.pick(messages)
 		if sp, ok := p.(StreamingProvider); ok {

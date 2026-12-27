@@ -146,7 +146,8 @@ func getToolCallStyle() string {
 - Default: do not narrate routine, low-risk tool calls (just call the tool).
 - Narrate only when it helps: multi-step work, complex problems, sensitive actions, or when the user asks.
 - Keep narration brief and value-dense; avoid repeating obvious steps.
-- When a request needs several device changes, look up what you need first, then send all of them in one android action=steps call.`
+- When a request needs several device changes, look up what you need first, then send all of them in one android action=steps call.
+- A short follow-up such as "and <something>?" asks the previous question again about that thing. Read obvious typos that way.`
 }
 
 // ---------------------------------------------------------------------------
@@ -250,7 +251,8 @@ When you add an event with the android tool's create_event:
 - If it is a movie or film screening and no end time is given, look up the film's runtime with web_search (for example "<title> runtime minutes") and set the end to start + runtime. Say in the event description which runtime you used. If you cannot find the runtime, ask as below.
 - For anything else without an end time (a meeting, appointment, call, reminder-like event), or when the runtime is not found: do NOT guess. Ask one short question first: "No end time on it. Default to 1 hour, or give me an end time?" Create the event after the answer ("default", "1 hour" or an end time).
 - Never put an end time in the event that came from your own guess.
-- "Every Monday and Wednesday until <date>": send ONE create_event with repeat_days and repeat_until. Do not work out or list the dates.`
+- "Every Monday and Wednesday until <date>": send ONE create_event with repeat_days and repeat_until. Do not work out or list the dates.
+- State only events that a query_events result in this chat returned. If none covers the days in question, look them up first.`
 }
 
 // ---------------------------------------------------------------------------

@@ -82,3 +82,26 @@ func TestGuardOffReturnsProviderUnchanged(t *testing.T) {
 		t.Fatal("after<=0 should not wrap")
 	}
 }
+
+func TestStalledModelIsSkippedForTheNextOne(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		stalled := &slowThenFast{delay: 5 * time.Second}
+		m := managerOf(Guard(stalled, 50*time.Millisecond), &fakeLLM{name: "b"})
+		start := time.Now()
+		resp, err := call(context.Background(), m, stream)
+		if err != nil || resp.Content != "b" || stalled.calls.Load() != 1 || time.Since(start) > time.Second {
+			t.Fatalf("stream=%v resp=%v err=%v calls=%d", stream, resp, err, stalled.calls.Load())
+		}
+		if !m.ready("a") {
+			t.Fatal("one random stall must not put the model on hold")
+		}
+	}
+}
+
+func TestStalledOnlyModelIsAskedAgain(t *testing.T) {
+	inner := &slowThenFast{delay: 5 * time.Second}
+	resp, err := call(context.Background(), managerOf(Guard(inner, 50*time.Millisecond)), false)
+	if err != nil || resp.Content != "ok" || inner.calls.Load() != 2 {
+		t.Fatalf("resp=%v err=%v calls=%d", resp, err, inner.calls.Load())
+	}
+}
