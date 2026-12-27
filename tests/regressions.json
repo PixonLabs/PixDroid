@@ -1914,5 +1914,32 @@
     "cause": "Corrections and ratings were never turned into anything the assistant reads.",
     "expect": "A correction in the app saves a lesson; other channels cannot teach it.",
     "go_test": "TestCorrectionIsLearnedOnlyFromTheApp"
+  },
+  {
+    "id": "tool-call-turn-order",
+    "version": "4.13.0",
+    "type": "fix",
+    "title": "Gemini refused the chat after a model swap",
+    "cause": "A shortened chat could open with a tool call, or hold two assistant turns in a row.",
+    "expect": "History sent to a model starts at a user message and no tool call follows an assistant text.",
+    "go_test": "TestHistoryTurnOrder|TestSummaryKeepsWholeTurn"
+  },
+  {
+    "id": "lookup-shown-as-answer",
+    "version": "4.13.0",
+    "type": "fix",
+    "title": "'Events found: 17' was the answer to a move request",
+    "cause": "When the model failed, the first line of a lookup was used as the reply.",
+    "expect": "The reply says nothing was changed, with no calendar card.",
+    "go_test": "TestFailedModelAfterLookupSaysNothingChanged"
+  },
+  {
+    "id": "move-those-events",
+    "version": "4.13.0",
+    "type": "fix",
+    "title": "'Delete those and add them to X' searched again",
+    "cause": "Nothing told the model to use the IDs it had just received.",
+    "expect": "move_events is told to use them, and a move that worked is answered without a second model call.",
+    "go_test": "TestMoveRepliesWithoutSecondCall"
   }
 ]

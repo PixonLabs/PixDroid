@@ -585,7 +585,13 @@ func sanitizeToolMessages(history []providers.Message) []providers.Message {
 
 	// Pass 2: rebuild history with fixes
 	result := make([]providers.Message, 0, len(history))
+	started := false
 	for _, msg := range history {
+		// Gemini refuses a tool call that does not follow a user message or a tool result, so a cut
+		// history starts at a user message, and an assistant text before a call joins it (below).
+		if started = started || msg.Role == "user"; !started {
+			continue
+		}
 		// Remove orphaned tool responses (no matching tool_calls)
 		if msg.Role == "tool" && msg.ToolCallID != "" {
 			if !toolCallIDs[msg.ToolCallID] {
@@ -608,12 +614,10 @@ func sanitizeToolMessages(history []providers.Message) []providers.Message {
 					})
 				}
 			}
-			if len(kept) != len(msg.ToolCalls) {
-				// Create a copy so we don't mutate the original slice
-				fixed := msg
-				fixed.ToolCalls = kept
-				result = append(result, fixed)
-				continue
+			msg.ToolCalls = kept // msg is a copy, the saved history is not touched
+			if n := len(result) - 1; len(kept) > 0 && n >= 0 && result[n].Role == "assistant" && len(result[n].ToolCalls) == 0 {
+				msg.Content = strings.TrimSpace(result[n].Content + "\n" + msg.Content)
+				result = result[:n]
 			}
 		}
 

@@ -418,6 +418,9 @@ PixDroid started as a fork of [ClawDroid](https://github.com/KarakuriAgent/clawd
 - **Pix learns from its mistakes.** When you correct it, rate an answer 👎, or it fixes a failed step itself, it writes itself a short rule and follows it from then on.
 - **Tell it what it should have done**: the 👎 window has a field for it. "Save" teaches Pix, "Send to Claude" also shares a report.
 - **Preferences → Memory → Lessons**: read, fix or delete the rules, or turn "Learn from mistakes" off.
+- **"Delete those and add them to ..."** moves the events you just added, without searching for them again.
+- **No more "Events found" as an answer** to a change: if the model fails first, Pix says nothing was changed.
+- **Switching models mid-chat** no longer fails on Gemini after an old chat was shortened.
 
 ### 4.12.1
 - **"Reminder in 2 minutes saying ..." works**, and Pix no longer says something was set when nothing was done.

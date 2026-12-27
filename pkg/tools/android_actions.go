@@ -135,7 +135,7 @@ var allActions = []androidAction{
 	{Name: "delete_event", Category: "calendar", Desc: "Delete a calendar event. Never delete and recreate to move events: use move_events", Params: []androidParam{
 		{Name: "event_id", Type: "string", Desc: "Event ID to delete", Required: true},
 	}},
-	{Name: "move_events", Category: "calendar", Desc: "Move events to another calendar. Pass every event ID in one call", Params: []androidParam{
+	{Name: "move_events", Category: "calendar", Desc: "Move events to another calendar. Pass every event ID in one call. For events you just added or listed ('move those', 'delete those and add them to X'), use the IDs from that result; do not query again", Params: []androidParam{
 		{Name: "event_ids", Type: "string", Desc: "Comma-separated event IDs to move", Required: true},
 		{Name: "calendar", Type: "string", Desc: "Calendar name or ID, only when the user names one (see list_calendars)", Required: true},
 	}},

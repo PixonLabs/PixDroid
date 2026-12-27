@@ -1156,6 +1156,12 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 				debuglog.Default.Addf("finish", "model failed mid-task; replying from the ledger: %q", debuglog.Clip(finalContent, 300))
 				return finalContent, calendarCardMarker(cardEvents), iteration, nil
 			}
+			// Only lookups ran although a change was asked for: their result is not an answer.
+			if len(ledger) == 0 && lastOK != "" && asksForChange(opts.UserMessage) && ctx.Err() == nil {
+				finalContent = i18n.Tf(locale, "agent.nothing_changed", shortLLMError(locale, fmt.Errorf("LLM call failed: %w", err)))
+				debuglog.Default.Addf("finish", "model failed before the change; said nothing was changed")
+				return finalContent, "", iteration, nil
+			}
 			if len(doneNotes) == 0 && lastOK != "" {
 				doneNotes = []string{lastOK}
 			}
@@ -1776,12 +1782,17 @@ func (al *AgentLoop) summarizeSession(sessionKey string) {
 	history := al.sessions.GetHistory(sessionKey)
 	summary := al.sessions.GetSummary(sessionKey)
 
-	// Keep last 4 messages for continuity
-	if len(history) <= 4 {
+	// Keep the last 4 messages for continuity, and back to the user message that started them: a kept
+	// history that opens with a tool call or its result is refused by some models.
+	cut := len(history) - 4
+	for cut > 0 && history[cut].Role != "user" {
+		cut--
+	}
+	if cut <= 0 {
 		return
 	}
 
-	toSummarize := history[:len(history)-4]
+	toSummarize := history[:cut]
 
 	// Oversized Message Guard
 	// Skip messages larger than 50% of context window to prevent summarizer overflow
@@ -1845,8 +1856,8 @@ func (al *AgentLoop) summarizeSession(sessionKey string) {
 	}
 
 	// Messages that arrived while the model was summarizing are not in the summary: keep them too.
-	keep := 4 + len(al.sessions.GetHistory(sessionKey)) - len(history)
-	if keep < 4 {
+	keep := len(al.sessions.GetHistory(sessionKey)) - cut
+	if keep < len(history)-cut {
 		return // history was cut or cleared meanwhile
 	}
 	// Clean up media files from messages being summarized

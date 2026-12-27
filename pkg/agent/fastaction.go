@@ -12,7 +12,8 @@ import (
 // round trip (0.5s on a good day, 20s+ on a bad one), so the result is used as the reply.
 var fastActions = map[string]bool{
 	"set_alarm": true, "set_timer": true, "dismiss_alarm": true, "set_reminder": true, "delete_reminder": true,
-	"call": true, "dial": true,
+	"move_events": true,
+	"call":        true, "dial": true,
 	"media_play_pause": true, "media_next": true, "media_previous": true,
 	"navigate": true, "play_music_search": true, "send_whatsapp": true,
 	"flashlight": true, "set_volume": true, "set_ringer_mode": true, "set_dnd": true, "set_brightness": true,
