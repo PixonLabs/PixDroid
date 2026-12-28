@@ -94,7 +94,7 @@ class PixDailyWidget : AppWidgetProvider() {
                     }
                     val stale = latest == null || System.currentTimeMillis() - latest.timestamp > 12 * 3600_000L
                     if (stale) sent = runBlocking { GlobalContext.get().get<WebSocketClient>().send(WsIncoming(content = "", type = "daily_review")) }
-                    runBlocking { io.pixdroid.brief.BriefRepository.load(context, forceWeather = true) }
+                    runBlocking { io.pixdroid.brief.BriefRepository.load(context, force = true) }
                     updateAll(context)
                 } catch (t: Throwable) { AppLog.add("widget", "refresh failed: ${t.message}"); sent = false }
                 if (!sent) ids.forEach { m.partiallyUpdateAppWidget(it, RemoteViews(context.packageName, R.layout.widget_daily).apply { setTextViewText(R.id.widget_status, "Not connected. Open PixDroid.") }) }

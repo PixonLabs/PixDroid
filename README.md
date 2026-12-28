@@ -27,7 +27,7 @@ The rule behind every feature is **build the power first, then let the owner con
 | **Acts on your phone** | Creates calendar events, sets alarms, timers and reminders, calls and texts contacts, starts navigation, plays music, reads notifications, searches the web and drives other apps. |
 | **Knows your defaults** | Saves events to your default calendar without asking and opens your preferred alarm, maps and music apps. If an event has no end time it asks instead of guessing. |
 | **Remembers** | Say "remember that..." and it keeps the fact in a long-term memory you can read, edit and export. |
-| **Daily brief** | A Now-Brief-style page and morning message: calendar, notifications, reminders, weather, what is playing. Each card is a switch, and the weather card has about twenty selectable parts (hourly, feels like, UV, wind, sun, moon, air quality and more). |
+| **Daily brief** | A Now-Brief-style page and morning message: calendar, notifications, reminders, weather, news, investments, what is playing. Each card is a switch, and the weather card has about twenty selectable parts (hourly, feels like, UV, wind, sun, moon, air quality and more). |
 | **Reads pictures** | Send a screenshot or photo (a ticket, a poster) and it adds the event or answers about it. Pictures go only to models tagged Vision, each with a Test button. |
 | **Any model, with fallback** | OpenAI, Anthropic, Gemini, Groq, OpenRouter and any OpenAI-compatible endpoint. Save several models and PixDroid swaps to the next one when one is down or rate limited, and tells you which one failed and why. |
 | **Shows its work** | A thought-process line shows each step while it works and stays attached to the answer. Rate any answer 👍/👎; a 👎 builds a ready report you can hand to Claude. |
@@ -414,7 +414,10 @@ PixDroid started as a fork of [ClawDroid](https://github.com/KarakuriAgent/clawd
 - **Tidier "You and accounts"**: your name, Google sign-in, one Gmail switch, one Drive switch and where chats are saved are in one card. The "Connected accounts" list is gone.
 - **Faster mail**: the inbox list is read in one request instead of one per email.
 
-### 4.13.3
+### 4.14.0
+- **News in the daily brief.** Pick categories (tech, politics, business and more), your country, global or both, and English or your country's language. Tap a headline to open it. The daily message gets the 3 that matter most.
+- **Investments in the daily brief.** Add stocks, funds, crypto or currencies, such as TEVA:TLV, AAPL or BTC-USD, and see the price and today's change from Google Finance. Needs Google sign-in; prices can be 20 minutes late.
+- Both are in Daily brief settings under "News and investments", and each card can be switched off.
 - **The brief shows only today's reminders.** A reminder for tomorrow no longer opens the morning message.
 - The stray "Now: ..." line under Now playing is gone.
 

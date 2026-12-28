@@ -215,6 +215,7 @@ var readOnlyActions = map[string]bool{
 	"list_reminders": true, "query_events": true, "list_calendars": true, "search_contacts": true,
 	"get_contact_detail": true, "now_playing": true, "search_nearby": true, "get_current_location": true,
 	"web_search": true, "clipboard_read": true, "read_notifications": true,
+	briefDataAction: true,
 }
 
 // SkippedDeletion is the result of a delete step that was not run after an earlier step failed.

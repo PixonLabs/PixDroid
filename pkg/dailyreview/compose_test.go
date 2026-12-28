@@ -135,3 +135,37 @@ func TestBriefShowsOnlyTodaysRemindersAndNoEchoedNow(t *testing.T) {
 		t.Errorf("want the empty line, got %q", out)
 	}
 }
+
+func TestComposeNewsAndInvestments(t *testing.T) {
+	run := func(news, investments string) string {
+		return Compose(context.Background(), ComposeInput{
+			Sections: []string{SectionNews, SectionInvestments, SectionNowPlaying}, Now: time.Date(2026, 12, 28, 8, 0, 0, 0, time.UTC),
+			Exec: func(_ context.Context, _ string, args map[string]interface{}) (string, error) {
+				switch args["card"] {
+				case "news":
+					return news, nil
+				case "investments":
+					return investments, nil
+				}
+				return "Song", nil
+			},
+			Write: func(_ context.Context, _, user string) (string, error) {
+				if strings.Contains(user, "## 📰") || strings.Contains(user, "## 📈") {
+					t.Errorf("the greeting saw news or prices: %s", user)
+				}
+				return "", errors.New("down")
+			},
+		})
+	}
+	// Model down: the first three headlines as they are; the phone's price line is used as is, after the news.
+	got := run("- Not playing games, says minister (A)\n- Two (B)\n- Three (C)\n- Four (D)", "- Biggest moves: Teva ▲1.00%")
+	want := "## 📰 News\n- Not playing games, says minister (A)\n- Two (B)\n- Three (C)\n\n## 📈 Investments\n- Biggest moves: Teva ▲1.00%\n\n## 🎵"
+	if !strings.Contains(got, want) {
+		t.Fatal(got)
+	}
+	// No investments set: no heading. A plain-text error from the phone is not shown as news.
+	got = run("Unknown action: brief_data", "")
+	if strings.Contains(got, "Investments") || !strings.Contains(got, "- News is not available right now.") {
+		t.Fatal(got)
+	}
+}

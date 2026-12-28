@@ -212,7 +212,7 @@ type DailyReviewConfig struct {
 	Enabled bool   `json:"enabled" label:"Enabled" env:"PIXDROID_DAILY_REVIEW_ENABLED"`
 	Time    string `json:"time" label:"Time (HH:MM)" env:"PIXDROID_DAILY_REVIEW_TIME"`
 	Prompt  string `json:"prompt" label:"Prompt" env:"PIXDROID_DAILY_REVIEW_PROMPT"` // empty = built-in prompt
-	// Sections to include: calendar, notifications, memory, weather, now_playing.
+	// Sections to include: calendar, notifications, memory, weather, news, investments, now_playing.
 	Sections string `json:"sections" label:"Sections" env:"PIXDROID_DAILY_REVIEW_SECTIONS"`
 	// Length is short, normal or detailed.
 	Length string `json:"length" label:"Length" env:"PIXDROID_DAILY_REVIEW_LENGTH"`
@@ -562,7 +562,7 @@ func DefaultConfig() *Config {
 		DailyReview: DailyReviewConfig{
 			Enabled:  false,
 			Time:     "08:00",
-			Sections: "calendar,notifications,memory,weather",
+			Sections: "calendar,notifications,memory,weather,news,investments",
 			Length:   "normal",
 		},
 		RateLimits: RateLimitsConfig{

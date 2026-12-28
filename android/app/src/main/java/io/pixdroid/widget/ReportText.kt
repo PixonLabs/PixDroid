@@ -3,7 +3,7 @@ package io.pixdroid.widget
 /** One displayed line of the daily brief. */
 data class ReportLine(val text: String, val heading: Boolean, val hero: Boolean = false, val accent: Int = 0, val columns: List<String> = emptyList())
 
-/** Card colour of a section, from its title (English words or its emoji): weather blue, today purple, notifications amber, reminders green, music pink. */
+/** Card colour of a section, from its title (English words or its emoji): weather blue, today purple, notifications amber, reminders green, music pink, news red, investments teal. */
 fun accentFor(title: String): Int {
     val t = title.lowercase()
     return when {
@@ -12,6 +12,8 @@ fun accentFor(title: String): Int {
         "notification" in t || "🔔" in t || "התראות" in t -> 0xFFF59E0B.toInt()
         "reminder" in t || "✅" in t || "תזכור" in t -> 0xFF22C55E.toInt()
         "playing" in t || "music" in t || "🎵" in t -> 0xFFEC4899.toInt()
+        "news" in t || "📰" in t || "חדשות" in t -> 0xFFEF4444.toInt()
+        "investment" in t || "📈" in t || "השקעות" in t -> 0xFF14B8A6.toInt()
         else -> 0xFF22D3EE.toInt()
     }
 }
@@ -43,7 +45,7 @@ fun reportLines(markdown: String): List<ReportLine> {
     return out
 }
 
-/** The brief as widget rows: greeting, then a titled block per source (weather, schedule, alarm, reminders, notifications, recap). */
+/** The brief as widget rows: greeting, then a titled block per source (weather, schedule, alarm, reminders, news, investments, notifications, recap). */
 fun briefLines(b: io.pixdroid.brief.Brief): List<ReportLine> {
     val out = ArrayList<ReportLine>()
     out += ReportLine(io.pixdroid.brief.greetingFor(b.part), false, hero = true)
@@ -70,6 +72,8 @@ fun briefLines(b: io.pixdroid.brief.Brief): List<ReportLine> {
     } else block("📅 ${b.scheduleTitle}", listOf("Allow calendar access in PixDroid"))
     if ("alarm" in b.cards) b.alarm?.let { (t, d) -> block("⏰ Next alarm", listOf(listOfNotNull(t, d, b.alarmFrom?.app).joinToString(" · "))) }
     if ("reminders" in b.cards) block("✅ Reminders", b.reminders.map { (t, w) -> "$t · $w" })
+    if ("news" in b.cards) block("📰 News", b.news.take(3).map { it.title })
+    if ("investments" in b.cards) block("📈 Investments", b.investments.map { io.pixdroid.brief.holdingLine(it) })
     if ("notifications" in b.cards && b.notificationCount > 0) block("🔔 Notifications", listOf("${b.notificationCount} in 12 h", b.notifications))
     val recap = if ("recap" in b.cards) b.recap?.let { reportLines(it) }.orEmpty().filter { !it.hero } else emptyList()
     if (recap.isNotEmpty()) {

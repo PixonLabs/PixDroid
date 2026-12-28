@@ -308,6 +308,9 @@ func registerCategoryValidator(fn func(string, map[string]interface{}) (map[stri
 
 // isActionEnabled checks whether an action is allowed by the current config.
 func (t *AndroidTool) isActionEnabled(action string) bool {
+	if action == briefDataAction { // in no category: the brief's own sections switch it on and off
+		return true
+	}
 	cat := actionCategory(action)
 	if !isCategoryEnabled(t.cfg, cat) {
 		return false

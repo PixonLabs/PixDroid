@@ -7,7 +7,7 @@ import (
 
 // ConfigVersion is the current config schema version.
 // Increment this when adding new fields that must appear in existing config files.
-const ConfigVersion = 16
+const ConfigVersion = 17
 
 // migrateConfig runs version-based migrations on cfg.
 // Returns true if migrations were applied and config should be re-saved.
@@ -33,6 +33,7 @@ func migrateConfig(cfg *Config) bool {
 		migrateV13ToV14,
 		migrateV14ToV15,
 		migrateV15ToV16,
+		migrateV16ToV17,
 	}
 
 	for i := cfg.Version; i < ConfigVersion && i < len(migrations); i++ {
@@ -337,4 +338,16 @@ func boolKey(b bool) string {
 		return "1"
 	}
 	return "0"
+}
+
+// News and investments are new daily brief sections, on for everyone: a saved list gets them too.
+func migrateV16ToV17(cfg *Config) {
+	if cfg.DailyReview.Sections == "" { // empty already means the default, which has both
+		return
+	}
+	for _, add := range []string{"news", "investments"} {
+		if !slices.Contains(strings.Split(strings.ReplaceAll(cfg.DailyReview.Sections, " ", ""), ","), add) {
+			cfg.DailyReview.Sections += "," + add
+		}
+	}
 }

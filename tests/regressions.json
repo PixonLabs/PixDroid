@@ -2007,11 +2007,20 @@
   },
   {
     "id": "brief-tomorrow-reminder",
-    "version": "4.13.3",
+    "version": "4.14.0",
     "type": "fix",
     "title": "Brief showed tomorrow's reminder as today's",
     "cause": "Every pending reminder went to the model to judge the day; it also echoed its Now: line.",
     "expect": "Only today's reminders reach the brief, and no instruction line is echoed.",
     "go_test": "TestBriefShowsOnlyTodaysRemindersAndNoEchoedNow"
+  },
+  {
+    "id": "brief-news-investments",
+    "version": "4.14.0",
+    "type": "fix",
+    "title": "News and investments in the daily message",
+    "cause": "New sections: a failed source, a headline in the greeting or an empty list could spoil the message.",
+    "expect": "Headlines and prices show, an empty list leaves no heading, and the greeting never sees them.",
+    "go_test": "TestComposeNewsAndInvestments"
   }
 ]

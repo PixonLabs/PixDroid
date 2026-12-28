@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
                         io.pixdroid.brief.BriefScreen(
                             onBack = { navController.popBackStack() },
                             onOpenSettings = { navController.navigate("preferences/brief") },
+                            onOpenInvestments = { navController.navigate("preferences/brief_feeds") },
                         )
                     }
                     composable(NavRoutes.TRANSLATE) {

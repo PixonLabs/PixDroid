@@ -35,6 +35,8 @@ internal val REVIEW_SECTIONS = listOf(
     "notifications" to "Notifications",
     "memory" to "Reminders",
     "weather" to "Weather",
+    "news" to "News",
+    "investments" to "Investments",
     "now_playing" to "Now playing",
 )
 
@@ -54,7 +56,7 @@ fun ReviewCard(onShowReview: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(false) }
     var time by remember { mutableStateOf("08:00") }
-    var sections by remember { mutableStateOf(setOf("calendar", "notifications", "memory", "weather")) }
+    var sections by remember { mutableStateOf(setOf("calendar", "notifications", "memory", "weather", "news", "investments")) }
     var length by remember { mutableStateOf("normal") }
     var city by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }

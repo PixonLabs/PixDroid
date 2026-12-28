@@ -2,6 +2,11 @@ package io.pixdroid.brief
 
 import android.Manifest
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asImageBitmap
@@ -57,7 +62,7 @@ import java.util.Date
 
 /** The daily brief: a Now Brief style page of cards, each introduced by one short sentence. */
 @Composable
-fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit) {
+fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenInvestments: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ws: WebSocketClient = koinInject()
@@ -67,7 +72,7 @@ fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tick) {
-        brief = BriefRepository.load(context, forceWeather = force)
+        brief = BriefRepository.load(context, force = force)
         force = false
     }
     val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
@@ -100,7 +105,7 @@ fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit) {
         Text(b.summary(), color = TextPrimary, fontSize = 16.sp, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
 
         // At night the alarm and tomorrow matter most.
-        val order = if (b.part == Part.NIGHT) listOf("alarm", "schedule", "weather", "reminders", "notifications", "recap", "quick")
+        val order = if (b.part == Part.NIGHT) listOf("alarm", "schedule", "weather", "reminders", "news", "investments", "notifications", "recap", "quick")
         else BRIEF_CARDS.map { it.first }
         order.filter { it in b.cards }.forEach { card ->
             when (card) {
@@ -143,6 +148,17 @@ fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit) {
                 }
                 "reminders" -> if (b.reminders.isNotEmpty()) GlassCard("Reminders") {
                     b.reminders.forEach { (text, whenText) -> TimeRow(whenText, text) }
+                }
+                "news" -> GlassCard("News") {
+                    if (b.news.isEmpty()) Text(b.newsNote ?: "No news right now.", color = TextSecondary)
+                    b.news.forEach { n -> NewsRow(n) }
+                }
+                "investments" -> if (b.investments.isNotEmpty()) GlassCard("Investments") {
+                    b.investments.forEach { HoldingRow(it) }
+                    b.investmentsNote?.let { note ->
+                        Text(note, color = TextSecondary, fontSize = 13.sp)
+                        if (note == SIGN_IN_NOTE || note == CONSENT_NOTE) OutlinedButton(onClick = onOpenInvestments) { Text("Investment settings") }
+                    }
                 }
                 "notifications" -> if (b.notificationCount > 0) GlassCard("Notifications") {
                     Text("${b.notificationCount} in the last 12 hours", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
@@ -192,7 +208,8 @@ fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit) {
             TextButton(onClick = onOpenSettings) { Text("Brief settings", color = TextSecondary) }
         }
         Text(
-            "Weather: Open-Meteo. Calendar, alarm, reminders and notifications stay on your phone.",
+            "Weather: Open-Meteo. News: Google News. Prices: Google Finance, may be 20 minutes late. " +
+                "Calendar, alarm, reminders and notifications stay on your phone.",
             color = TextTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp),
         )
     }
@@ -213,6 +230,36 @@ private fun WeatherCard(w: WeatherBrief, parts: Set<String>, now: java.time.Loca
         }
         WeatherParts(w, parts, now)
         Text(if ("moon" in parts || "aqi" in parts || "pollen" in parts) "Open-Meteo · MET Norway" else "Open-Meteo", color = TextTertiary, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun NewsRow(n: NewsItem) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open in browser") {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(n.link))) }
+        }.padding(vertical = 6.dp),
+    ) {
+        // Direction follows the headline, so Hebrew and Arabic ones align to their own side.
+        Text(
+            n.title, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.Content, textAlign = TextAlign.Start),
+        )
+        Text("${n.source} · ${ago(n.time, System.currentTimeMillis())}", color = TextSecondary, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun HoldingRow(h: Holding) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(h.name.ifBlank { h.symbol }, color = TextPrimary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(h.price?.let { priceText(it, h.currency) } ?: "—", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        changeText(h.change)?.let {
+            // The arrow says the direction too, not only the colour.
+            val color = when { it.startsWith("▲") -> Color(0xFF22C55E); it.startsWith("▼") -> Color(0xFFEF4444); else -> TextSecondary }
+            Text(it, color = color, fontSize = 14.sp)
+        }
     }
 }
 

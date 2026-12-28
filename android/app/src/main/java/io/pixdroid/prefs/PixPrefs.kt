@@ -131,8 +131,28 @@ class PixPrefs private constructor(private val sp: SharedPreferences) {
 
     /** Which cards the Brief page, the widget and the pop-up show. */
     var briefCards: Set<String>
-        get() = sp.getString("brief_cards", null)?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: io.pixdroid.brief.BRIEF_CARDS.map { it.first }.toSet()
-        set(v) = sp.edit { putString("brief_cards", v.joinToString(",")) }
+        get() = io.pixdroid.brief.briefCardsFrom(sp.getString("brief_cards", null), sp.getBoolean("brief_cards_feeds", false))
+        set(v) = sp.edit { putString("brief_cards", v.joinToString(",")); putBoolean("brief_cards_feeds", true) }
+
+    /** Google News topic ids shown in the daily brief. */
+    var briefNewsTopics: Set<String>
+        get() = sp.getString("brief_news_topics", null)?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: io.pixdroid.brief.DEFAULT_NEWS_TOPICS
+        set(v) = sp.edit { putString("brief_news_topics", v.joinToString(",")) }
+
+    /** "country", "global" or both. */
+    var briefNewsPlaces: Set<String>
+        get() = sp.getString("brief_news_places", null)?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: io.pixdroid.brief.DEFAULT_NEWS_PLACES
+        set(v) = sp.edit { putString("brief_news_places", v.joinToString(",")) }
+
+    /** Country news in the country's own language instead of English. */
+    var briefNewsLocal: Boolean
+        get() = sp.getBoolean("brief_news_local", false)
+        set(v) = sp.edit { putBoolean("brief_news_local", v) }
+
+    /** Monitored Google Finance symbols (EXCHANGE:TICKER), in the order they were added. */
+    var investments: List<String>
+        get() = sp.getString("investments", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        set(v) = sp.edit { putString("investments", v.joinToString("\n")) }
 
     /** Packages whose notifications the daily brief, its widgets and the recap leave out. */
     var briefIgnoredApps: Set<String>

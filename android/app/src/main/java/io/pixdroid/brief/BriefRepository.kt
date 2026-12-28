@@ -18,7 +18,10 @@ import io.pixdroid.assistant.actions.AllDayTime
 import io.pixdroid.core.data.local.dao.MessageDao
 import io.pixdroid.core.domain.model.Conversation
 import io.pixdroid.reminders.Reminders
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 import java.net.HttpURLConnection
@@ -53,6 +56,10 @@ data class Brief(
     /** Which parts of the weather card are switched on (see WEATHER_PARTS). */
     val weatherParts: Set<String> = DEFAULT_WEATHER_PARTS,
     val alarmFrom: AlarmSource? = null,
+    val news: List<NewsItem> = emptyList(),
+    val newsNote: String? = null,
+    val investments: List<Holding> = emptyList(),
+    val investmentsNote: String? = null,
 )
 
 /** Events still ahead: all of tomorrow's, or today's that have not started yet. */
@@ -84,8 +91,19 @@ fun Brief.summary(): String {
 /** The cards a person can switch on or off, in page order. */
 val BRIEF_CARDS = listOf(
     "weather" to "Weather", "schedule" to "Schedule", "alarm" to "Next alarm", "reminders" to "Reminders",
+    "news" to "News", "investments" to "Investments",
     "notifications" to "Notifications", "quick" to "Quick actions", "recap" to "Recap",
 )
+
+/** The chosen cards. A choice saved before news and investments existed ([hasFeeds] false) gets both. */
+fun briefCardsFrom(saved: String?, hasFeeds: Boolean): Set<String> {
+    if (saved == null) return BRIEF_CARDS.map { it.first }.toSet()
+    val cards = saved.split(',').filter { it.isNotBlank() }.toSet()
+    return if (hasFeeds) cards else cards + "news" + "investments"
+}
+
+internal const val FEED_WAIT_MS = 10_000L
+internal val feedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 object BriefRepository {
     private const val PREFS = "pix_brief"
@@ -94,14 +112,19 @@ object BriefRepository {
     // Raise when the forecast request asks for more fields, so an older saved answer is not reused.
     private const val FORECAST_VERSION = 2
 
-    suspend fun load(context: Context, forceWeather: Boolean = false): Brief = withContext(Dispatchers.IO) {
+    /** [force] asks the network again instead of using what was saved (the Refresh buttons). */
+    suspend fun load(context: Context, force: Boolean = false): Brief = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val now = LocalDateTime.now()
         val part = partOf(now.hour)
         val tomorrow = now.hour >= 21
         val prefs = io.pixdroid.prefs.PixPrefs.from(app)
         val parts = prefs.briefWeatherParts
-        val (weather, note) = weatherFor(app, now, forceWeather, parts)
+        val cards = prefs.briefCards
+        // Side by side, so the page is only as slow as its slowest source.
+        val weatherJob = async { weatherFor(app, now, force, parts) }
+        val newsJob = async { if ("news" in cards) loadNews(app, force) else emptyList<NewsItem>() to null }
+        val investmentsJob = async { if ("investments" in cards) loadInvestments(app, force) else emptyList<Holding>() to null }
         val calOk = ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
         val showDayOffset = if (tomorrow) 1 else 0
         val events = if (calOk) runCatching { events(app, showDayOffset) }.getOrDefault(emptyList()) else emptyList()
@@ -121,10 +144,13 @@ object BriefRepository {
         val recent = NotificationStore.snapshot().filter { it.timeMs >= nowMs - 12 * 3600_000L && it.packageName !in ignored }
         val counts = recent.groupingBy { it.appLabel }.eachCount()
         val msg = runCatching { latestBrief(GlobalContext.get().get<MessageDao>().getRecentMessages(Conversation.DAILY_REVIEW_ID, BRIEF_SEARCH).first()) }.getOrNull()
+        val (weather, note) = weatherJob.await()
+        val (news, newsNote) = newsJob.await()
+        val (investments, investmentsNote) = investmentsJob.await()
         Brief(
             now, part, weather, note, if (tomorrow) "Tomorrow" else "Today", events, calOk, alarm, reminders,
             notificationSummary(counts), recent.size, msg?.content?.let { io.pixdroid.feature.chat.component.stripCalendarCard(it) }, msg?.timestamp,
-            prefs.briefCards, parts, alarmFrom,
+            cards, parts, alarmFrom, news, newsNote, investments, investmentsNote,
         )
     }
 
@@ -213,8 +239,8 @@ object BriefRepository {
     // ── Air quality, pollen and moon: two small extra services, asked only when a part needs them ──
     private val extraCache = HashMap<String, Pair<Long, String>>()
 
-    private fun fetchText(key: String, url: String, headers: Map<String, String> = emptyMap()): String? {
-        synchronized(extraCache) { extraCache[key]?.let { if (System.currentTimeMillis() - it.first < CACHE_MS) return it.second } }
+    internal fun fetchText(key: String, url: String, headers: Map<String, String> = emptyMap(), fresh: Boolean = false): String? {
+        synchronized(extraCache) { extraCache[key]?.let { if (!fresh && System.currentTimeMillis() - it.first < CACHE_MS) return it.second } }
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000; readTimeout = 7000; headers.forEach { (k, v) -> setRequestProperty(k, v) }
@@ -223,7 +249,7 @@ object BriefRepository {
             synchronized(extraCache) { extraCache[key] = System.currentTimeMillis() to body }
             body
         } catch (t: Throwable) {
-            AppLog.add("brief", "weather extra failed: ${t.javaClass.simpleName}")
+            AppLog.add("brief", "fetch from ${URL(url).host} failed: ${t.javaClass.simpleName}")
             null
         }
     }

@@ -11,10 +11,12 @@ const (
 	SectionNotifications = "notifications"
 	SectionMemory        = "memory"
 	SectionWeather       = "weather"
+	SectionNews          = "news"
+	SectionInvestments   = "investments"
 	SectionNowPlaying    = "now_playing"
 )
 
-var defaultSections = []string{SectionCalendar, SectionNotifications, SectionMemory, SectionWeather}
+var defaultSections = []string{SectionCalendar, SectionNotifications, SectionMemory, SectionWeather, SectionNews, SectionInvestments}
 
 // ParseSections turns "calendar, weather" into a validated, de-duplicated list in canonical order.
 // An empty or fully invalid value yields the default set.
@@ -24,7 +26,7 @@ func ParseSections(csv string) []string {
 		want[strings.ToLower(strings.TrimSpace(p))] = true
 	}
 	var out []string
-	for _, s := range []string{SectionCalendar, SectionNotifications, SectionMemory, SectionWeather, SectionNowPlaying} {
+	for _, s := range []string{SectionCalendar, SectionNotifications, SectionMemory, SectionWeather, SectionNews, SectionInvestments, SectionNowPlaying} {
 		if want[s] {
 			out = append(out, s)
 		}
@@ -68,6 +70,10 @@ func BuildPrompt(custom, sectionsCSV, length, city string) string {
 				fallback = fmt.Sprintf("If the location is unavailable, use the city %q.", strings.TrimSpace(city))
 			}
 			add("Weather: get the phone's current location (android get_current_location), then call the weather tool with its coordinates. Give today's conditions, high and low, and rain chance, plus one practical tip (umbrella, jacket). " + fallback)
+		case SectionNews:
+			add("News: call android with action brief_data and card \"news\". " + newsAsk)
+		case SectionInvestments:
+			add("Investments: call android with action brief_data and card \"investments\" and copy its line as it is. If it is empty, leave the section and its heading out.")
 		case SectionNowPlaying:
 			add("Music: if something is playing, mention it in one short line (android now_playing).")
 		}
@@ -80,12 +86,13 @@ func BuildPrompt(custom, sectionsCSV, length, city string) string {
 var sectionHeadings = map[string]string{
 	SectionWeather: "## ☀️ Weather", SectionCalendar: "## 📅 Today", SectionNotifications: "## 🔔 Notifications",
 	SectionMemory: "## ✅ Reminders", SectionNowPlaying: "## 🎵 Now playing",
+	SectionNews: "## 📰 News", SectionInvestments: "## 📈 Investments",
 }
 
 // briefLayout is the shape the app and the widget turn into cards. Only the chosen sections are named.
 func briefLayout(sections []string) string {
 	var heads []string
-	for _, sec := range []string{SectionWeather, SectionCalendar, SectionNotifications, SectionMemory, SectionNowPlaying} {
+	for _, sec := range DisplayOrder {
 		for _, w := range sections {
 			if w == sec {
 				heads = append(heads, fmt.Sprintf("%q", sectionHeadings[sec]))

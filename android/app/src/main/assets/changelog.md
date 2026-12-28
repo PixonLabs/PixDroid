@@ -280,7 +280,10 @@
 - **Tidier "You and accounts"**: your name, Google sign-in, one Gmail switch, one Drive switch and where chats are saved are in one card. The "Connected accounts" list is gone.
 - **Faster mail**: the inbox list is read in one request instead of one per email.
 
-### 4.13.3
+### 4.14.0
+- **News in the daily brief.** Pick categories (tech, politics, business and more), your country, global or both, and English or your country's language. Tap a headline to open it. The daily message gets the 3 that matter most.
+- **Investments in the daily brief.** Add stocks, funds, crypto or currencies, such as TEVA:TLV, AAPL or BTC-USD, and see the price and today's change from Google Finance. Needs Google sign-in; prices can be 20 minutes late.
+- Both are in Daily brief settings under "News and investments", and each card can be switched off.
 - **The brief shows only today's reminders.** A reminder for tomorrow no longer opens the morning message.
 - The stray "Now: ..." line under Now playing is gone.
 

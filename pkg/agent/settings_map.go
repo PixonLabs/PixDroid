@@ -37,6 +37,9 @@ var settingsMap = []setting{
 	{"Daily brief", "What the weather card shows", "weather card|weather|air quality|pollen|מזג אוויר"},
 	{"Daily brief", "Ignore alerts from apps", "ignore apps|ignored apps|ignore alerts|apps in the brief"},
 	{"Daily brief", "", "daily brief|brief|תקציר|סיכום יומי"},
+	{"Daily brief", "News and investments", "news and investments|חדשות והשקעות"},
+	{"Daily brief > News and investments", "News preferences", "news|news setting|news in the daily brief|news categories|news preferences|news language|headlines|חדשות|כותרות"},
+	{"Daily brief > News and investments", "Add an investment", "investment|investments in the daily brief|stock|stock price|share price|portfolio|google finance|השקעה|השקעות|מניה|מניות"},
 	{"Tools", "", "tool|abilities|ability|turn off calls|clipboard|screen reading|כלים"},
 	{"Translate", "", "translate|translation|תרגום"},
 	{"Reminders", "", "reminder|תזכורת|תזכורות"},
@@ -72,7 +75,7 @@ var (
 func words(s string) string {
 	f := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	for i, w := range f {
-		if len(w) > 3 && strings.HasSuffix(w, "s") {
+		if len(w) > 3 && strings.HasSuffix(w, "s") && w != "news" {
 			f[i] = strings.TrimSuffix(w, "s")
 		} else if strings.HasPrefix(w, "ה") && len([]rune(w)) > 3 {
 			f[i] = strings.TrimPrefix(w, "ה")

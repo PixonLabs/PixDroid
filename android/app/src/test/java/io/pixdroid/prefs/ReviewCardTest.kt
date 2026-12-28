@@ -16,7 +16,7 @@ class ReviewCardTest {
     @Test
     fun `section ids match the names the backend understands`() {
         assertEquals(
-            listOf("calendar", "notifications", "memory", "weather", "now_playing"),
+            listOf("calendar", "notifications", "memory", "weather", "news", "investments", "now_playing"),
             REVIEW_SECTIONS.map { it.first }
         )
     }

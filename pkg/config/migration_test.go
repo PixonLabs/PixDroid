@@ -238,3 +238,12 @@ func TestMigrationMovesTheVisionListIntoTheOneList(t *testing.T) {
 		t.Fatalf("%v %+v", got, cfg.Models)
 	}
 }
+
+func TestMigrateAddsNewsAndInvestments(t *testing.T) {
+	cfg := &Config{Version: 16}
+	cfg.DailyReview.Sections = "weather, news"
+	migrateConfig(cfg)
+	if cfg.DailyReview.Sections != "weather, news,investments" {
+		t.Errorf("Sections = %q", cfg.DailyReview.Sections)
+	}
+}

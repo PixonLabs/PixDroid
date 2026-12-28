@@ -215,7 +215,7 @@ fun PreferencesScreen(
 
     val title = when (section) {
         "display" -> "Look"; "personality" -> "Personality"; "wake" -> "Wake-up"; "languages" -> "Offline languages"
-        "popup" -> "Pop-up and side key"; "brief" -> "Daily brief"; "reminders" -> "Reminders"; "mail" -> "Email to calendar"
+        "popup" -> "Pop-up and side key"; "brief" -> "Daily brief"; "brief_feeds" -> "News and investments"; "brief_news" -> "News preferences"; "reminders" -> "Reminders"; "mail" -> "Email to calendar"
         "defaults" -> "Calendar, apps and storage"; "accounts" -> "You and accounts"
         "developer" -> if (developer) "Developer options" else "App updates"
         else -> "Preferences"
@@ -378,9 +378,13 @@ fun PreferencesScreen(
 
             "brief" -> {
                 Button(onClick = onOpenBrief, modifier = Modifier.fillMaxWidth()) { Text("Open today’s brief") }
-                BriefCard(prefs)
+                BriefCard(prefs, onOpenFeeds = { onOpenSection("brief_feeds") })
                 ReviewCard(onShowReview = onShowReview)
             }
+
+            "brief_feeds" -> FeedsSettings(prefs, onOpenSection)
+
+            "brief_news" -> NewsSettings(prefs)
 
             "reminders" -> {
                 var items by remember { mutableStateOf(io.pixdroid.reminders.Reminders.all(context)) }
@@ -585,7 +589,7 @@ fun PreferencesScreen(
 
 /** One or two quiet lines under a group. */
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(text, color = TextTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 8.dp))
 }
 

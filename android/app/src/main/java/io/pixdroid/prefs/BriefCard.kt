@@ -41,7 +41,7 @@ import io.pixdroid.widget.refreshWidgets
 
 /** Which cards the daily brief shows, and the once-a-day pop-up when the phone is unlocked. */
 @Composable
-fun BriefCard(prefs: PixPrefs) {
+fun BriefCard(prefs: PixPrefs, onOpenFeeds: () -> Unit) {
     val context = LocalContext.current
     var cards by remember { mutableStateOf(prefs.briefCards) }
     var parts by remember { mutableStateOf(prefs.briefWeatherParts) }
@@ -67,6 +67,7 @@ fun BriefCard(prefs: PixPrefs) {
     SettingsGroup("On the page, widget and pop-up") {
         PlainRow("Cards", BRIEF_CARDS.filter { it.first in cards }.joinToString { it.second }.ifEmpty { "None" }, divider = false, onClick = { picking = "cards" })
         if ("weather" in cards) PlainRow("What the weather card shows", io.pixdroid.brief.WEATHER_PARTS.filter { it.first in parts }.joinToString { it.second }.ifEmpty { "Nothing extra" }, onClick = { picking = "weather" })
+        PlainRow("News and investments", "Categories, places and what you monitor", onClick = onOpenFeeds)
         IgnoredApps(prefs)
     }
     when (picking) {

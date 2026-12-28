@@ -73,8 +73,8 @@ func TestBuildPrompt_SectionsAndLength(t *testing.T) {
 }
 
 func TestBuildPrompt_DefaultsAndCustom(t *testing.T) {
-	if got := ParseSections("nonsense"); len(got) != 4 {
-		t.Fatalf("invalid sections should fall back to the default four, got %v", got)
+	if got := ParseSections("nonsense"); len(got) != 6 {
+		t.Fatalf("invalid sections should fall back to the default six, got %v", got)
 	}
 	if got := ParseSections("now_playing,calendar,calendar"); len(got) != 2 || got[0] != "calendar" {
 		t.Fatalf("canonical order and dedupe expected, got %v", got)
