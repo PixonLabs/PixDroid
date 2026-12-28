@@ -101,6 +101,7 @@ func jobFor(sec string) (partJob, bool) {
 			empty: "- No reminders for today.",
 			fetch: func(ctx context.Context, in ComposeInput) (string, error) {
 				rem, err := in.Exec(ctx, "android", map[string]interface{}{"action": "list_reminders"})
+				rem = todaysReminders(rem, in.Now)
 				mem, _ := in.Exec(ctx, "memory", map[string]interface{}{"action": "read_long_term"})
 				if strings.Contains(strings.ToLower(mem), "no long-term memory") {
 					mem = ""
@@ -144,6 +145,31 @@ var reNothing = regexp.MustCompile(`(?i)^\s*(no |0 )(events?|notifications?|remi
 func isNothing(data string) bool {
 	d := strings.TrimSpace(data)
 	return d == "" || reNothing.MatchString(d)
+}
+
+var reReminderDay = regexp.MustCompile(`, (\w{3} \d{1,2} \w{3}) \d{2}:\d{2}(, every day|, every week|, weekdays)?$`)
+
+// todaysReminders keeps the list_reminders lines due today (a repeating one carries its next time). The phone lists
+// every pending reminder, and the model showed tomorrow's as today's.
+func todaysReminders(list string, now time.Time) string {
+	var out []string
+	for _, line := range strings.Split(list, "\n") {
+		if m := reReminderDay.FindStringSubmatch(line); m != nil && m[1] == now.Format("Mon 2 Jan") {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// dropEcho removes lines where the model copied the "Now: <time>" line of its own instructions into the brief.
+func dropEcho(out, stamp string) string {
+	var keep []string
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "Now: "+stamp) {
+			keep = append(keep, line)
+		}
+	}
+	return strings.TrimSpace(strings.Join(keep, "\n"))
 }
 
 // Compose builds the whole brief: one request per section in parallel, then a greeting, then the parts joined in order.
@@ -214,7 +240,7 @@ func runPart(ctx context.Context, in ComposeInput, sec string, job partJob) stri
 	sys := in.systemPrompt(fmt.Sprintf("Output only %s short lines, each starting with \"- \". Times like 09:00, temperatures like 18°. No headings, no bold, no tables.", lines(in.Length)))
 	user := fmt.Sprintf("Section: %s.\nNow: %s.\n%s\n\nData:\n%s", job.title, in.Now.Format("Mon 2 Jan 15:04"), job.ask, data)
 	out, err := in.Write(ctx, sys, user)
-	out = strings.TrimSpace(out)
+	out = dropEcho(out, in.Now.Format("Mon 2 Jan 15:04"))
 	if err != nil || out == "" {
 		debuglog.Default.Addf("brief", "%s summary failed: %v", sec, err)
 		if sec == SectionNotifications {
@@ -255,7 +281,7 @@ func greeting(ctx context.Context, in ComposeInput, texts map[string]string) str
 	defer cancel()
 	out, err := in.Write(gctx, in.systemPrompt("Output one line only: a greeting that starts with \""+greetingWord(in.Now.Hour())+"\", then one short sentence with the single most important thing today. No lists."),
 		"Now: "+in.Now.Format("Mon 2 Jan 15:04")+".\n\n"+strings.Join(all, "\n\n"))
-	out = strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
+	out = strings.TrimSpace(strings.SplitN(dropEcho(out, in.Now.Format("Mon 2 Jan 15:04")), "\n", 2)[0])
 	if err != nil || out == "" {
 		return base
 	}

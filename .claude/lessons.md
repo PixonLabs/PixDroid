@@ -9,3 +9,4 @@
 - Shipped a notification-free wake test that could never run: the assistant service XML lacked recognitionService and I didn't check it. Rule: before building on a system role, check its manifest requirements, and show in the app when a switch can't take effect.
 - "Ignore app alerts" filtered only notifications, so the ignored app's alarm still showed. Cause: read "alerts" as notifications only. Rule: a filter covers every place the brief names that app.
 - An app note put inside the user's message was read as the user's own text ("the dates you provided"). Rule: text the app adds to a message says who wrote it.
+- The brief showed tomorrow's reminder as today's: every pending reminder went to the model to judge. Rule: filter by date in code before the model sees the data.

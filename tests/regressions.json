@@ -2004,5 +2004,14 @@
     "cause": "History cleanup announced itself as a message.",
     "expect": "Summarizing posts nothing.",
     "go_test": "TestSummarizingPostsNothingInTheChat"
+  },
+  {
+    "id": "brief-tomorrow-reminder",
+    "version": "4.13.3",
+    "type": "fix",
+    "title": "Brief showed tomorrow's reminder as today's",
+    "cause": "Every pending reminder went to the model to judge the day; it also echoed its Now: line.",
+    "expect": "Only today's reminders reach the brief, and no instruction line is echoed.",
+    "go_test": "TestBriefShowsOnlyTodaysRemindersAndNoEchoedNow"
   }
 ]

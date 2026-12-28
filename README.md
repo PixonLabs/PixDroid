@@ -414,6 +414,10 @@ PixDroid started as a fork of [ClawDroid](https://github.com/KarakuriAgent/clawd
 - **Tidier "You and accounts"**: your name, Google sign-in, one Gmail switch, one Drive switch and where chats are saved are in one card. The "Connected accounts" list is gone.
 - **Faster mail**: the inbox list is read in one request instead of one per email.
 
+### 4.13.3
+- **The brief shows only today's reminders.** A reminder for tomorrow no longer opens the morning message.
+- The stray "Now: ..." line under Now playing is gone.
+
 ### 4.13.2
 - **"Try again" works.** Pix now knows you mean your last real question and answers it again.
 - **Weather for tomorrow and later** comes from the same forecast as the brief card, not a web search.

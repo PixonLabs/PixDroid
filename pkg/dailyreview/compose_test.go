@@ -108,3 +108,30 @@ func TestParseLatLon(t *testing.T) {
 		t.Fatal("should fail")
 	}
 }
+
+func TestBriefShowsOnlyTodaysRemindersAndNoEchoedNow(t *testing.T) {
+	now := time.Date(2026, 12, 28, 7, 0, 0, 0, time.UTC)
+	f := &fakeTools{data: map[string]string{
+		"android:list_reminders": "Reminders (3):\n1: call mom, Mon 28 Dec 18:00\n2: send dad, Tue 29 Dec 09:00\n3: pills, Mon 28 Dec 08:00, every day",
+		"memory:read_long_term":  "No long-term memory yet.",
+	}}
+	var asked string
+	in := ComposeInput{Sections: []string{SectionMemory}, Now: now, Exec: f.exec,
+		Write: func(_ context.Context, system, user string) (string, error) {
+			if strings.Contains(user, "Section: Reminders") {
+				asked = user
+			}
+			return "- Now: Mon 28 Dec 07:00.\n- ok", nil
+		}}
+	out := Compose(context.Background(), in)
+	if !strings.Contains(asked, "call mom") || !strings.Contains(asked, "pills") || strings.Contains(asked, "send dad") {
+		t.Errorf("reminders given to the model: %q", asked)
+	}
+	if strings.Contains(out, "Now: Mon 28") {
+		t.Errorf("echoed instruction line: %q", out)
+	}
+	f.data["android:list_reminders"] = "Reminders (1):\n2: send dad, Tue 29 Dec 09:00"
+	if out := Compose(context.Background(), in); !strings.Contains(out, "No reminders for today") {
+		t.Errorf("want the empty line, got %q", out)
+	}
+}
