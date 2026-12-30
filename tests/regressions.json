@@ -2040,5 +2040,14 @@
     "cause": "New developer keys are only given in the US and Canada.",
     "expect": "OpenWeather is the third service instead.",
     "go_test": "TestWeatherSources_OpenWeather"
+  },
+  {
+    "id": "weather-more-services",
+    "version": "4.16.0",
+    "type": "fix",
+    "title": "Only three keyed weather services",
+    "cause": "New feature: more services to choose from.",
+    "expect": "WeatherAPI, Visual Crossing and Tomorrow.io are read in the overlay shape.",
+    "go_test": "TestWeatherSources_FreeServices"
   }
 ]

@@ -469,9 +469,12 @@ type WeatherSourceConfig struct {
 
 // WeatherToolsConfig: tried in this order, Open-Meteo (no key) when none answers.
 type WeatherToolsConfig struct {
-	Microsoft   WeatherSourceConfig `json:"microsoft" label:"Microsoft (Azure Maps)"`
-	Foreca      WeatherSourceConfig `json:"foreca" label:"Foreca"`
-	OpenWeather WeatherSourceConfig `json:"openweather" label:"OpenWeather"`
+	Microsoft      WeatherSourceConfig `json:"microsoft" label:"Microsoft (Azure Maps)"`
+	Foreca         WeatherSourceConfig `json:"foreca" label:"Foreca"`
+	OpenWeather    WeatherSourceConfig `json:"openweather" label:"OpenWeather"`
+	WeatherAPI     WeatherSourceConfig `json:"weatherapi" label:"WeatherAPI"`
+	VisualCrossing WeatherSourceConfig `json:"visual_crossing" label:"Visual Crossing"`
+	Tomorrow       WeatherSourceConfig `json:"tomorrow" label:"Tomorrow.io"`
 }
 
 type ToolsConfig struct {
@@ -556,9 +559,12 @@ func DefaultConfig() *Config {
 				Learn:   true,
 			},
 			Weather: WeatherToolsConfig{
-				Microsoft:   WeatherSourceConfig{Enabled: true},
-				Foreca:      WeatherSourceConfig{Enabled: true},
-				OpenWeather: WeatherSourceConfig{Enabled: true},
+				Microsoft:      WeatherSourceConfig{Enabled: true},
+				Foreca:         WeatherSourceConfig{Enabled: true},
+				OpenWeather:    WeatherSourceConfig{Enabled: true},
+				WeatherAPI:     WeatherSourceConfig{Enabled: true},
+				VisualCrossing: WeatherSourceConfig{Enabled: true},
+				Tomorrow:       WeatherSourceConfig{Enabled: true},
 			},
 			Web: WebToolsConfig{
 				Brave: BraveConfig{

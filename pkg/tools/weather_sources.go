@@ -59,8 +59,9 @@ func (s WeatherSeries) at(key string, i int) *float64 {
 
 // WeatherSources asks the keyed services. The URL fields are replaced in tests.
 type WeatherSources struct {
-	forecaURL, azureURL, owmURL string
-	client                      *http.Client
+	forecaURL, azureURL, owmURL                   string
+	weatherAPIURL, visualCrossingURL, tomorrowURL string
+	client                                        *http.Client
 }
 
 func NewWeatherSources() *WeatherSources {
@@ -68,7 +69,12 @@ func NewWeatherSources() *WeatherSources {
 		forecaURL: "https://weatherapi.foreca.net",
 		azureURL:  "https://atlas.microsoft.com",
 		owmURL:    "https://api.openweathermap.org",
-		client:    &http.Client{Timeout: 6 * time.Second},
+
+		weatherAPIURL:     "https://api.weatherapi.com",
+		visualCrossingURL: "https://weather.visualcrossing.com",
+		tomorrowURL:       "https://api.tomorrow.io",
+
+		client: &http.Client{Timeout: 6 * time.Second},
 	}
 }
 
@@ -82,6 +88,9 @@ func (w *WeatherSources) Fetch(ctx context.Context, cfg config.WeatherToolsConfi
 		{"Microsoft", cfg.Microsoft, w.azure},
 		{"Foreca", cfg.Foreca, w.foreca},
 		{"OpenWeather", cfg.OpenWeather, w.openWeather},
+		{"WeatherAPI", cfg.WeatherAPI, w.weatherAPI},
+		{"Visual Crossing", cfg.VisualCrossing, w.visualCrossing},
+		{"Tomorrow.io", cfg.Tomorrow, w.tomorrow},
 	} {
 		key := strings.TrimSpace(s.cfg.APIKey)
 		if !s.cfg.Enabled || key == "" {

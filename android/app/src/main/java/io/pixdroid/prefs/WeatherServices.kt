@@ -36,7 +36,7 @@ import kotlinx.serialization.json.contentOrNull
 import org.koin.compose.koinInject
 
 /** The keyed weather services, in the order the backend tries them (config tools.weather). */
-internal val WEATHER_SERVICES = listOf("microsoft" to "Microsoft (Azure Maps)", "foreca" to "Foreca", "openweather" to "OpenWeather")
+internal val WEATHER_SERVICES = listOf("microsoft" to "Microsoft (Azure Maps)", "foreca" to "Foreca", "openweather" to "OpenWeather", "weatherapi" to "WeatherAPI", "visual_crossing" to "Visual Crossing", "tomorrow" to "Tomorrow.io")
 
 private data class KeyHelp(val name: String, val url: String, val steps: String)
 
@@ -56,6 +56,18 @@ private val KEY_HELP = listOf(
         "OpenWeather", "https://openweathermap.org/api/one-call-4",
         "1. Create an account.\n2. Subscribe to One Call (it asks for a card) and set the daily limit to 1,000, so it stays free.\n" +
             "3. Copy the key from API keys. It can take up to two hours to start working.",
+    ),
+    KeyHelp(
+        "WeatherAPI (free, no card)", "https://www.weatherapi.com/signup.aspx",
+        "1. Sign up with your email.\n2. Verify the email and log in.\n3. Copy the API key from your dashboard.",
+    ),
+    KeyHelp(
+        "Visual Crossing (free)", "https://www.visualcrossing.com/sign-up",
+        "1. Create a free account.\n2. Sign in and open Account.\n3. Copy the API key.",
+    ),
+    KeyHelp(
+        "Tomorrow.io (free)", "https://app.tomorrow.io/signup",
+        "1. Sign up for the free plan.\n2. Open Development, then API Keys.\n3. Copy the key.",
     ),
 )
 

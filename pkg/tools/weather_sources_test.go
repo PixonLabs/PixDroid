@@ -63,3 +63,33 @@ func TestWeatherSources_OpenWeather(t *testing.T) {
 		t.Fatalf("unexpected %+v", o)
 	}
 }
+
+func TestWeatherSources_FreeServices(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch p := r.URL.Path; {
+		case p == "/v1/forecast.json":
+			_, _ = w.Write([]byte(`{"current":{"temp_c":19,"condition":{"code":1003}},"forecast":{"forecastday":[{"date":"2026-12-30",
+				"day":{"maxtemp_c":19,"mintemp_c":11,"daily_chance_of_rain":20,"condition":{"code":1240}},
+				"hour":[{"time":"2026-12-30 12:00","temp_c":19,"chance_of_rain":12,"is_day":1,"condition":{"code":1000}}]}]}}`))
+		case strings.HasPrefix(p, "/VisualCrossingWebServices/"):
+			_, _ = w.Write([]byte(`{"days":[{"datetime":"2026-12-30","tempmax":19,"tempmin":11,"precipprob":20,"icon":"rain",
+				"hours":[{"datetime":"12:00:00","temp":19,"precipprob":12,"icon":"partly-cloudy-day"}]}]}`))
+		case p == "/v4/timelines":
+			_, _ = w.Write([]byte(`{"data":{"timelines":[{"timestep":"1h","intervals":[{"startTime":"2026-12-30T12:00:00+02:00","values":{"temperature":19,"precipitationProbability":12,"weatherCode":1101,"windSpeed":10}}]},
+				{"timestep":"1d","intervals":[{"startTime":"2026-12-30T06:00:00+02:00","values":{"temperatureMax":19,"temperatureMin":11,"precipitationProbability":20,"weatherCode":4001}}]}]}}`))
+		}
+	}))
+	defer srv.Close()
+	ws := NewWeatherSources()
+	ws.weatherAPIURL, ws.visualCrossingURL, ws.tomorrowURL = srv.URL, srv.URL, srv.URL
+	on := config.WeatherSourceConfig{Enabled: true, APIKey: "k"}
+	for name, cfg := range map[string]config.WeatherToolsConfig{
+		"WeatherAPI": {WeatherAPI: on}, "Visual Crossing": {VisualCrossing: on}, "Tomorrow.io": {Tomorrow: on},
+	} {
+		o := ws.Fetch(context.Background(), cfg, 32, 34)
+		if o == nil || o.Source != name || o.Hourly.Time[0] != "2026-12-30T12:00" || o.Daily.Time[0] != "2026-12-30" ||
+			*o.Hourly.at("precipitation_probability", 0) != 12 || *o.Daily.at("temperature_2m_max", 0) != 19 {
+			t.Errorf("%s: unexpected %+v", name, o)
+		}
+	}
+}

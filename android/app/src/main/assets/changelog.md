@@ -295,6 +295,9 @@
 - **OpenWeather replaces The Weather Channel**, whose new keys are only given in the US and Canada. The order is now Microsoft, Foreca, OpenWeather, then Open-Meteo.
 - **How to get the weather keys.** Tap "?" on the Weather services screen for the steps and sign-up links for each service.
 
+### 4.16.0
+- **Three more weather services:** WeatherAPI, Visual Crossing and Tomorrow.io, all with free keys. They are tried after Microsoft, Foreca and OpenWeather. The "?" on the Weather services screen has the sign-up steps for each.
+
 ### 4.13.2
 - **"Try again" works.** Pix now knows you mean your last real question and answers it again.
 - **Weather for tomorrow and later** comes from the same forecast as the brief card, not a web search.
