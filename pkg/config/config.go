@@ -469,9 +469,9 @@ type WeatherSourceConfig struct {
 
 // WeatherToolsConfig: tried in this order, Open-Meteo (no key) when none answers.
 type WeatherToolsConfig struct {
-	WeatherChannel WeatherSourceConfig `json:"weather_channel" label:"The Weather Channel"`
-	Microsoft      WeatherSourceConfig `json:"microsoft" label:"Microsoft (Azure Maps)"`
-	Foreca         WeatherSourceConfig `json:"foreca" label:"Foreca"`
+	Microsoft   WeatherSourceConfig `json:"microsoft" label:"Microsoft (Azure Maps)"`
+	Foreca      WeatherSourceConfig `json:"foreca" label:"Foreca"`
+	OpenWeather WeatherSourceConfig `json:"openweather" label:"OpenWeather"`
 }
 
 type ToolsConfig struct {
@@ -556,9 +556,9 @@ func DefaultConfig() *Config {
 				Learn:   true,
 			},
 			Weather: WeatherToolsConfig{
-				WeatherChannel: WeatherSourceConfig{Enabled: true},
-				Microsoft:      WeatherSourceConfig{Enabled: true},
-				Foreca:         WeatherSourceConfig{Enabled: true},
+				Microsoft:   WeatherSourceConfig{Enabled: true},
+				Foreca:      WeatherSourceConfig{Enabled: true},
+				OpenWeather: WeatherSourceConfig{Enabled: true},
 			},
 			Web: WebToolsConfig{
 				Brave: BraveConfig{

@@ -10,7 +10,7 @@ class WeatherServicesTest {
     fun readsAndWritesTheKeys() {
         val read = serviceKeys(Json.parseToJsonElement("""{"tools":{"weather":{"foreca":{"enabled":false,"api_key":"k"}}}}""").jsonObject)
         assertEquals(ServiceKey(false, "k"), read["foreca"])
-        assertEquals(ServiceKey(), read["weather_channel"])
+        assertEquals(ServiceKey(), read["openweather"])
         assertEquals(read, serviceKeys(weatherPatch(read)))
     }
 }

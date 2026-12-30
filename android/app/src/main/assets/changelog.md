@@ -292,6 +292,7 @@
 - The weather card says in small print which service the forecast is from.
 
 ### 4.15.1
+- **OpenWeather replaces The Weather Channel**, whose new keys are only given in the US and Canada. The order is now Microsoft, Foreca, OpenWeather, then Open-Meteo.
 - **How to get the weather keys.** Tap "?" on the Weather services screen for the steps and sign-up links for each service.
 
 ### 4.13.2

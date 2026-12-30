@@ -36,16 +36,11 @@ import kotlinx.serialization.json.contentOrNull
 import org.koin.compose.koinInject
 
 /** The keyed weather services, in the order the backend tries them (config tools.weather). */
-internal val WEATHER_SERVICES = listOf("weather_channel" to "The Weather Channel", "microsoft" to "Microsoft (Azure Maps)", "foreca" to "Foreca")
+internal val WEATHER_SERVICES = listOf("microsoft" to "Microsoft (Azure Maps)", "foreca" to "Foreca", "openweather" to "OpenWeather")
 
 private data class KeyHelp(val name: String, val url: String, val steps: String)
 
 private val KEY_HELP = listOf(
-    KeyHelp(
-        "The Weather Channel", "https://developer.weather.com/register",
-        "New free keys are only given in the United States and Canada for now. Elsewhere, use Foreca. " +
-            "If you already have a key, paste it.",
-    ),
     KeyHelp(
         "Microsoft (Azure Maps)", "https://portal.azure.com",
         "1. Sign in with a Microsoft account and start a free Azure account (it asks for a card).\n" +
@@ -56,6 +51,11 @@ private val KEY_HELP = listOf(
         "Foreca (easiest, no card)", "https://business.foreca.com/weather-api/free-weather-api",
         "1. Choose the Freemium plan and create an account.\n2. Verify your email.\n" +
             "3. Open My API, tap Add new key and copy it.",
+    ),
+    KeyHelp(
+        "OpenWeather", "https://openweathermap.org/api/one-call-4",
+        "1. Create an account.\n2. Subscribe to One Call (it asks for a card) and set the daily limit to 1,000, so it stays free.\n" +
+            "3. Copy the key from API keys. It can take up to two hours to start working.",
     ),
 )
 

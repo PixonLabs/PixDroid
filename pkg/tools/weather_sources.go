@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,6 +15,7 @@ import (
 )
 
 // Keyed weather services, asked in the order of their ForecastWatch 2021-2024 Middle East rank.
+// The Weather Channel ranks first but only gives new keys in the US and Canada, so it is not here.
 // The first one that answers wins; Open-Meteo stays underneath for what they lack.
 
 // WeatherOverlay is a service's answer under Open-Meteo's field names, so it can be laid over that answer.
@@ -57,15 +59,15 @@ func (s WeatherSeries) at(key string, i int) *float64 {
 
 // WeatherSources asks the keyed services. The URL fields are replaced in tests.
 type WeatherSources struct {
-	twcURL, forecaURL, azureURL string
+	forecaURL, azureURL, owmURL string
 	client                      *http.Client
 }
 
 func NewWeatherSources() *WeatherSources {
 	return &WeatherSources{
-		twcURL:    "https://api.weather.com",
 		forecaURL: "https://weatherapi.foreca.net",
 		azureURL:  "https://atlas.microsoft.com",
+		owmURL:    "https://api.openweathermap.org",
 		client:    &http.Client{Timeout: 6 * time.Second},
 	}
 }
@@ -77,9 +79,9 @@ func (w *WeatherSources) Fetch(ctx context.Context, cfg config.WeatherToolsConfi
 		cfg  config.WeatherSourceConfig
 		get  func(context.Context, string, float64, float64) *WeatherOverlay
 	}{
-		{"The Weather Channel", cfg.WeatherChannel, w.twc},
 		{"Microsoft", cfg.Microsoft, w.azure},
 		{"Foreca", cfg.Foreca, w.foreca},
+		{"OpenWeather", cfg.OpenWeather, w.openWeather},
 	} {
 		key := strings.TrimSpace(s.cfg.APIKey)
 		if !s.cfg.Enabled || key == "" {
@@ -140,103 +142,136 @@ func at[T any](s []*T, i int) *T {
 	return nil
 }
 
-// ── The Weather Channel ──────────────────────────────────────────────────
+// ── OpenWeather (One Call 4.0) ───────────────────────────────────────────
 
-// twcCodes maps TWC icon codes 0-47 to the WMO codes Open-Meteo uses.
-var twcCodes = [48]float64{
-	95, 95, 95, 95, 95, 71, 66, 66, 66, 53, 66, 80, 63, 71, 85, 73,
-	73, 96, 66, 45, 45, 45, 45, 1, 1, 1, 3, 3, 3, 2, 2, 0,
-	0, 1, 1, 96, 0, 95, 95, 80, 65, 85, 75, 75, 2, 80, 85, 95,
+// owmCode maps OpenWeather condition ids to the WMO codes Open-Meteo uses.
+func owmCode(id int) *float64 {
+	switch {
+	case id >= 200 && id < 300:
+		return num(95)
+	case id >= 300 && id < 400:
+		return num(53)
+	case id == 500:
+		return num(61)
+	case id == 501:
+		return num(63)
+	case id >= 502 && id <= 504:
+		return num(65)
+	case id == 511 || (id >= 611 && id <= 616):
+		return num(66)
+	case id >= 520 && id < 600:
+		return num(80)
+	case id == 600:
+		return num(71)
+	case id == 601:
+		return num(73)
+	case id == 602:
+		return num(75)
+	case id >= 620 && id <= 622:
+		return num(85)
+	case id >= 700 && id < 800:
+		return num(45)
+	case id == 800:
+		return num(0)
+	case id == 801:
+		return num(1)
+	case id == 802:
+		return num(2)
+	case id == 803 || id == 804:
+		return num(3)
+	}
+	return nil
 }
 
-func twcCode(icon *int) *float64 {
-	if icon == nil || *icon < 0 || *icon >= len(twcCodes) || *icon == 44 {
+type owmWeather []struct {
+	ID   int    `json:"id"`
+	Icon string `json:"icon"` // ends in "d" by day, "n" by night
+}
+
+func (w owmWeather) code() *float64 {
+	if len(w) == 0 {
 		return nil
 	}
-	return num(twcCodes[*icon])
+	return owmCode(w[0].ID)
 }
 
-func (w *WeatherSources) twc(ctx context.Context, key string, lat, lon float64) *WeatherOverlay {
-	q := url.Values{"geocode": {fmt.Sprintf("%.4f,%.4f", lat, lon)}, "units": {"m"}, "language": {"en-US"}, "format": {"json"}, "apiKey": {key}}
+func (w owmWeather) day() *float64 {
+	if len(w) == 0 || w[0].Icon == "" {
+		return nil
+	}
+	return boolNum(strings.HasSuffix(w[0].Icon, "d"))
+}
+
+func times(v *float64, by float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	return num(math.Round(*v * by))
+}
+
+func (w *WeatherSources) openWeather(ctx context.Context, key string, lat, lon float64) *WeatherOverlay {
+	q := url.Values{"lat": {fmt.Sprintf("%.4f", lat)}, "lon": {fmt.Sprintf("%.4f", lon)}, "units": {"metric"}, "appid": {key}}
+	base := w.owmURL + "/data/4.0/onecall/"
 	o := &WeatherOverlay{Current: map[string]float64{}}
-
-	var h struct {
-		Time  []*string  `json:"validTimeLocal"`
-		Temp  []*float64 `json:"temperature"`
-		Pop   []*float64 `json:"precipChance"`
-		Icon  []*int     `json:"iconCode"`
-		DayOr []*string  `json:"dayOrNight"`
+	type record struct {
+		Time     int64      `json:"dt"`
+		Temp     *float64   `json:"temp"`
+		Feels    *float64   `json:"feels_like"`
+		Humidity *float64   `json:"humidity"`
+		Wind     *float64   `json:"wind_speed"` // m/s
+		WindDir  *float64   `json:"wind_deg"`
+		Pop      *float64   `json:"pop"` // 0 to 1
+		Weather  owmWeather `json:"weather"`
 	}
-	// The plans differ in how far they reach, so ask for the long one first.
-	if !w.get(ctx, w.twcURL+"/v3/wx/forecast/hourly/2day", q, &h) && !w.get(ctx, w.twcURL+"/v3/wx/forecast/hourly/1day", q, &h) {
+	type answer struct {
+		Offset int64    `json:"timezone_offset"`
+		Data   []record `json:"data"`
+	}
+	local := func(a answer, t int64) string { return time.Unix(t+a.Offset, 0).UTC().Format("2006-01-02T15:04") }
+
+	// shortcut: one page is 20 hours, later hours stay Open-Meteo's; follow "next" if the far hours matter.
+	var h answer
+	if !w.get(ctx, base+"timeline/1h", q, &h) {
 		return nil
 	}
-	for i, t := range h.Time {
-		if t == nil {
-			continue
-		}
-		var day *float64
-		if d := at(h.DayOr, i); d != nil {
-			day = boolNum(*d == "D")
-		}
-		o.Hourly.add(cut(*t, 16), map[string]*float64{
-			"temperature_2m": at(h.Temp, i), "precipitation_probability": at(h.Pop, i), "weather_code": twcCode(at(h.Icon, i)), "is_day": day,
+	for _, r := range h.Data {
+		o.Hourly.add(local(h, r.Time), map[string]*float64{
+			"temperature_2m": r.Temp, "precipitation_probability": times(r.Pop, 100), "weather_code": r.Weather.code(), "is_day": r.Weather.day(),
 		})
 	}
 
 	var d struct {
-		Time    []*string  `json:"validTimeLocal"`
-		Max     []*float64 `json:"calendarDayTemperatureMax"`
-		Min     []*float64 `json:"calendarDayTemperatureMin"`
-		Daypart []struct {
-			Pop  []*float64 `json:"precipChance"`
-			Icon []*int     `json:"iconCode"`
-		} `json:"daypart"`
+		Offset int64 `json:"timezone_offset"`
+		Data   []struct {
+			Time int64 `json:"dt"`
+			Temp struct {
+				Min *float64 `json:"min"`
+				Max *float64 `json:"max"`
+			} `json:"temp"`
+			Pop     *float64   `json:"pop"`
+			Weather owmWeather `json:"weather"`
+		} `json:"data"`
 	}
-	if !w.get(ctx, w.twcURL+"/v3/wx/forecast/daily/7day", q, &d) && !w.get(ctx, w.twcURL+"/v3/wx/forecast/daily/5day", q, &d) {
+	if !w.get(ctx, base+"timeline/1day", q, &d) {
 		return nil
 	}
-	for i, t := range d.Time {
-		if t == nil {
-			continue
-		}
-		var pop, code *float64
-		// Two dayparts per date; today's daytime one is null in the afternoon.
-		for _, j := range []int{2 * i, 2*i + 1} {
-			if len(d.Daypart) == 0 {
-				break
-			}
-			if p := at(d.Daypart[0].Pop, j); p != nil && (pop == nil || *p > *pop) {
-				pop = p
-			}
-			if code == nil {
-				code = twcCode(at(d.Daypart[0].Icon, j))
-			}
-		}
-		o.Daily.add(cut(*t, 10), map[string]*float64{
-			"temperature_2m_max": at(d.Max, i), "temperature_2m_min": at(d.Min, i), "precipitation_probability_max": pop, "weather_code": code,
+	for _, r := range d.Data {
+		o.Daily.add(cut(local(answer{Offset: d.Offset}, r.Time), 10), map[string]*float64{
+			"temperature_2m_max": r.Temp.Max, "temperature_2m_min": r.Temp.Min,
+			"precipitation_probability_max": times(r.Pop, 100), "weather_code": r.Weather.code(),
 		})
 	}
 
-	var c struct {
-		Temp     *float64 `json:"temperature"`
-		Feels    *float64 `json:"temperatureFeelsLike"`
-		Humidity *float64 `json:"relativeHumidity"`
-		Wind     *float64 `json:"windSpeed"`
-		WindDir  *float64 `json:"windDirection"`
-		Icon     *int     `json:"iconCode"`
-		DayOr    string   `json:"dayOrNight"`
-	}
-	if w.get(ctx, w.twcURL+"/v3/wx/observations/current", q, &c) {
-		setIf(o.Current, "temperature_2m", c.Temp)
-		setIf(o.Current, "apparent_temperature", c.Feels)
-		setIf(o.Current, "relative_humidity_2m", c.Humidity)
-		setIf(o.Current, "wind_speed_10m", c.Wind)
-		setIf(o.Current, "wind_direction_10m", c.WindDir)
-		setIf(o.Current, "weather_code", twcCode(c.Icon))
-		if c.DayOr != "" {
-			o.Current["is_day"] = *boolNum(c.DayOr == "D")
-		}
+	var c answer
+	if w.get(ctx, base+"current", q, &c) && len(c.Data) > 0 {
+		r := c.Data[0]
+		setIf(o.Current, "temperature_2m", r.Temp)
+		setIf(o.Current, "apparent_temperature", r.Feels)
+		setIf(o.Current, "relative_humidity_2m", r.Humidity)
+		setIf(o.Current, "wind_speed_10m", times(r.Wind, 3.6))
+		setIf(o.Current, "wind_direction_10m", r.WindDir)
+		setIf(o.Current, "weather_code", r.Weather.code())
+		setIf(o.Current, "is_day", r.Weather.day())
 	}
 	return o
 }
