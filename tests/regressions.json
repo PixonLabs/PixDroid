@@ -2031,5 +2031,14 @@
     "cause": "Only Open-Meteo was asked, ranked 15th of 20 in the Middle East by ForecastWatch.",
     "expect": "A keyed service is used when it answers, the next one when it does not, and the card names it.",
     "go_test": "TestWeatherSources_NextOneAnswers"
+  },
+  {
+    "id": "weather-twc-region",
+    "version": "4.15.1",
+    "type": "fix",
+    "title": "The Weather Channel offered where its keys can't be had",
+    "cause": "New developer keys are only given in the US and Canada.",
+    "expect": "OpenWeather is the third service instead.",
+    "go_test": "TestWeatherSources_OpenWeather"
   }
 ]
