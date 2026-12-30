@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import io.pixdroid.AppLog
 import io.pixdroid.assistant.NotificationStore
 import io.pixdroid.assistant.actions.AllDayTime
+import io.pixdroid.backend.config.ConfigApiClient
 import io.pixdroid.core.data.local.dao.MessageDao
 import io.pixdroid.core.domain.model.Conversation
 import io.pixdroid.reminders.Reminders
@@ -22,7 +23,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -196,7 +199,7 @@ object BriefRepository {
         }
     }
 
-    // ── Weather (Open-Meteo, no key) ───────────────────────────────────────
+    // ── Weather (Open-Meteo, plus a keyed service when set up) ───────────────────────────────────────
     // Locked: several widgets load at once, and only the first should ask the network.
     @Synchronized
     private fun weatherFor(context: Context, now: LocalDateTime, force: Boolean, parts: Set<String>): Pair<WeatherBrief?, String?> {
@@ -225,7 +228,8 @@ object BriefRepository {
             "&timezone=auto&past_days=1&forecast_days=16"
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 8000 }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val open = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = keyedForecast(lat, lon)?.let { overlayWeather(open, it) } ?: open
             val w = parseWeather(body, place, now)
             if (w != null) sp.edit().putString("json", body).putLong("json_at", System.currentTimeMillis())
                 .putInt("json_v", FORECAST_VERSION).putString("json_ll", ll).apply()
@@ -235,6 +239,11 @@ object BriefRepository {
             (cached?.let { parseWeather(it, place, now) }) to "Weather is offline right now."
         }
     }
+
+    /** The forecast of a service the owner has a key for, or null: no key, none answered, or the backend is off. */
+    private fun keyedForecast(lat: Double, lon: Double): String? = runCatching {
+        runBlocking { withTimeoutOrNull(20_000L) { GlobalContext.get().get<ConfigApiClient>().getWeatherOverlay(lat, lon) } }
+    }.getOrNull()
 
     // ── Air quality, pollen and moon: two small extra services, asked only when a part needs them ──
     private val extraCache = HashMap<String, Pair<Long, String>>()

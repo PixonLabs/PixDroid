@@ -1,0 +1,104 @@
+package io.pixdroid.prefs
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import io.pixdroid.backend.config.ConfigApiClient
+import io.pixdroid.core.ui.component.PlainRow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import org.koin.compose.koinInject
+
+/** The keyed weather services, in the order the backend tries them (config tools.weather). */
+internal val WEATHER_SERVICES = listOf("weather_channel" to "The Weather Channel", "microsoft" to "Microsoft (Azure Maps)", "foreca" to "Foreca")
+
+internal data class ServiceKey(val on: Boolean = true, val key: String = "")
+
+internal fun serviceKeys(config: JsonObject): Map<String, ServiceKey> {
+    val weather = (config["tools"] as? JsonObject)?.get("weather") as? JsonObject
+    return WEATHER_SERVICES.associate { (id, _) ->
+        val s = weather?.get(id) as? JsonObject
+        id to ServiceKey((s?.get("enabled") as? JsonPrimitive)?.booleanOrNull ?: true, (s?.get("api_key") as? JsonPrimitive)?.contentOrNull.orEmpty())
+    }
+}
+
+internal fun weatherPatch(services: Map<String, ServiceKey>): JsonObject = JsonObject(mapOf("tools" to JsonObject(mapOf("weather" to JsonObject(
+    services.mapValues { (_, s) -> JsonObject(mapOf("enabled" to JsonPrimitive(s.on), "api_key" to JsonPrimitive(s.key.trim()))) },
+)))))
+
+/** A row on the brief settings that opens the keys and switches. Saving restarts the backend. */
+@Composable
+internal fun WeatherServicesRow() {
+    val api: ConfigApiClient = koinInject()
+    val scope = rememberCoroutineScope()
+    var saved by remember { mutableStateOf<Map<String, ServiceKey>?>(null) }
+    var draft by remember { mutableStateOf<Map<String, ServiceKey>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { saved = runCatching { serviceKeys(api.getConfig()) }.getOrNull() }
+    val used = saved?.let { s -> WEATHER_SERVICES.filter { s[it.first]?.run { on && key.isNotBlank() } == true }.map { it.second } }
+    PlainRow(
+        "Weather services",
+        error ?: used?.let { (it + "Open-Meteo").joinToString(", then ") } ?: "PixDroid is still starting",
+        onClick = {
+            scope.launch {
+                error = null
+                runCatching { serviceKeys(api.getConfig()) }.onSuccess { saved = it; draft = it }.onFailure { error = "Could not load: ${it.message}" }
+            }
+        },
+    )
+    val open = draft ?: return
+    AlertDialog(
+        onDismissRequest = { draft = null },
+        title = { Text("Weather services") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Tried from the top. If none has a key or answers, Open-Meteo is used.")
+                WEATHER_SERVICES.forEach { (id, name) ->
+                    val s = open.getValue(id)
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(s.on, role = Role.Switch) { draft = open + (id to s.copy(on = it)) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(name, Modifier.weight(1f))
+                        Switch(s.on, onCheckedChange = null)
+                    }
+                    OutlinedTextField(
+                        s.key, { draft = open + (id to s.copy(key = it)) }, label = { Text("$name key") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                draft = null
+                scope.launch {
+                    runCatching { api.saveConfig(weatherPatch(open)) }.onSuccess { saved = open }.onFailure { error = "Could not save: ${it.message}" }
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { draft = null }) { Text("Cancel") } },
+    )
+}

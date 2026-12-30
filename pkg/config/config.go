@@ -461,7 +461,21 @@ type MemoryToolsConfig struct {
 	Learn   bool `json:"learn" label:"Learn from mistakes" env:"PIXDROID_TOOLS_MEMORY_LEARN"`
 }
 
+// WeatherSourceConfig is a weather service that needs the owner's own key.
+type WeatherSourceConfig struct {
+	Enabled bool   `json:"enabled" label:"Enabled"`
+	APIKey  string `json:"api_key" label:"API Key"`
+}
+
+// WeatherToolsConfig: tried in this order, Open-Meteo (no key) when none answers.
+type WeatherToolsConfig struct {
+	WeatherChannel WeatherSourceConfig `json:"weather_channel" label:"The Weather Channel"`
+	Microsoft      WeatherSourceConfig `json:"microsoft" label:"Microsoft (Azure Maps)"`
+	Foreca         WeatherSourceConfig `json:"foreca" label:"Foreca"`
+}
+
 type ToolsConfig struct {
+	Weather WeatherToolsConfig         `json:"weather" label:"Weather"`
 	Web     WebToolsConfig             `json:"web" label:"Web Search"`
 	Exec    ExecToolsConfig            `json:"exec" label:"Shell Exec"`
 	Android AndroidToolsConfig         `json:"android" label:"Android"`
@@ -540,6 +554,11 @@ func DefaultConfig() *Config {
 			Memory: MemoryToolsConfig{
 				Enabled: true,
 				Learn:   true,
+			},
+			Weather: WeatherToolsConfig{
+				WeatherChannel: WeatherSourceConfig{Enabled: true},
+				Microsoft:      WeatherSourceConfig{Enabled: true},
+				Foreca:         WeatherSourceConfig{Enabled: true},
 			},
 			Web: WebToolsConfig{
 				Brave: BraveConfig{

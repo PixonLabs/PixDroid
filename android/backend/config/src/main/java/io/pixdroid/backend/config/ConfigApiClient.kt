@@ -91,6 +91,12 @@ class ConfigApiClient(private val settingsStore: GatewaySettingsStore, private v
         }.ensureSuccess().body()
     }
 
+    /** A keyed weather service's forecast as JSON, or null when none is set up or answered. */
+    suspend fun getWeatherOverlay(lat: Double, lon: Double): String? {
+        val resp = client.get("$baseUrl/api/weather/overlay?lat=$lat&lon=$lon").ensureSuccess()
+        return if (resp.status.value == 204) null else resp.body<String>()
+    }
+
     /** Plain-text debug endpoints: "log" or "tools". */
     suspend fun getDebugText(kind: String): String {
         return client.get("$baseUrl/api/debug/$kind").ensureSuccess().body()

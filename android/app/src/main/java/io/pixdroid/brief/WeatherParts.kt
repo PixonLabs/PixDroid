@@ -321,5 +321,6 @@ fun weatherWidgetLines(w: WeatherBrief, parts: Set<String>, now: LocalDateTime):
     }
     if ("aqi" in parts) w.extras.aqi?.let { out += "Air quality: ${aqiWords(it)} ($it)" }
     if ("pollen" in parts && w.extras.pollen.isNotEmpty()) out += "Pollen: " + w.extras.pollen.joinToString(" · ") { "${it.name} ${it.level}" }
+    out += "Weather from ${w.source}"
     return out.filter { it.isNotBlank() && !it.endsWith(": ") }
 }

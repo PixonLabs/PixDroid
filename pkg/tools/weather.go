@@ -10,15 +10,19 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JoyBoy0110/pixdroid/pkg/config"
 )
 
 const defaultForecastDays = 3 // today, tomorrow and the day after, without spending tokens on two weeks
 
-// WeatherTool reads the forecast from Open-Meteo (free, no API key).
+// WeatherTool reads the forecast from Open-Meteo (free, no API key), improved by a keyed service when one is set up.
 type WeatherTool struct {
 	baseURL      string // forecast API
 	geocodingURL string
 	client       *http.Client
+	sources      *WeatherSources
+	Config       config.WeatherToolsConfig // the keyed services, empty means Open-Meteo only
 }
 
 func NewWeatherTool() *WeatherTool {
@@ -26,6 +30,7 @@ func NewWeatherTool() *WeatherTool {
 		baseURL:      "https://api.open-meteo.com/v1/forecast",
 		geocodingURL: "https://geocoding-api.open-meteo.com/v1/search",
 		client:       &http.Client{Timeout: 12 * time.Second},
+		sources:      NewWeatherSources(),
 	}
 }
 
@@ -153,6 +158,40 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 		return ErrorResult("the weather service returned no forecast")
 	}
 
+	source := "Open-Meteo"
+	if o := t.sources.Fetch(ctx, t.Config, lat, lon); o != nil {
+		source = o.Source
+		cur := func(k string, v *float64) {
+			if n, ok := o.Current[k]; ok {
+				*v = n
+			}
+		}
+		cur("temperature_2m", &f.Current.Temp)
+		cur("apparent_temperature", &f.Current.Feels)
+		cur("wind_speed_10m", &f.Current.WindKmh)
+		if n, ok := o.Current["weather_code"]; ok {
+			f.Current.Code = int(n)
+		}
+		for i, date := range f.Daily.Time {
+			for j, d := range o.Daily.Time {
+				if d != date {
+					continue
+				}
+				set := func(key string, into []float64) {
+					if v := o.Daily.at(key, j); v != nil && i < len(into) {
+						into[i] = *v
+					}
+				}
+				set("temperature_2m_max", f.Daily.Max)
+				set("temperature_2m_min", f.Daily.Min)
+				set("precipitation_probability_max", f.Daily.Rain)
+				if v := o.Daily.at("weather_code", j); v != nil && i < len(f.Daily.Code) {
+					f.Daily.Code[i] = int(*v)
+				}
+			}
+		}
+	}
+
 	var b strings.Builder
 	if place != "" {
 		fmt.Fprintf(&b, "Weather for %s\n", place)
@@ -177,5 +216,6 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 			fmt.Fprintf(&b, ", chance of rain %.0f%%", d.Rain[i])
 		}
 	}
+	fmt.Fprintf(&b, "\nSource: %s", source)
 	return NewToolResult(b.String())
 }

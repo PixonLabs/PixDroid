@@ -208,7 +208,7 @@ fun BriefScreen(onBack: () -> Unit, onOpenSettings: () -> Unit, onOpenInvestment
             TextButton(onClick = onOpenSettings) { Text("Brief settings", color = TextSecondary) }
         }
         Text(
-            "Weather: Open-Meteo. News: Google News. Prices: Google Finance, may be 20 minutes late. " +
+            "Weather: the service named on the card. News: Google News. Prices: Google Finance, may be 20 minutes late. " +
                 "Calendar, alarm, reminders and notifications stay on your phone.",
             color = TextTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp),
         )
@@ -229,7 +229,7 @@ private fun WeatherCard(w: WeatherBrief, parts: Set<String>, now: java.time.Loca
             }
         }
         WeatherParts(w, parts, now)
-        Text(if ("moon" in parts || "aqi" in parts || "pollen" in parts) "Open-Meteo · MET Norway" else "Open-Meteo", color = TextTertiary, fontSize = 10.sp)
+        Text("Weather from ${w.source}" + if ("moon" in parts) " · Moon from MET Norway" else "", color = TextTertiary, fontSize = 10.sp)
     }
 }
 

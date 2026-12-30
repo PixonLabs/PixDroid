@@ -287,6 +287,10 @@
 - **The brief shows only today's reminders.** A reminder for tomorrow no longer opens the morning message.
 - The stray "Now: ..." line under Now playing is gone.
 
+### 4.15.0
+- **Choose your weather service.** Add your own key for The Weather Channel, Microsoft (Azure Maps) or Foreca and switch each on or off. They are tried in that order, and if none answers you get Open-Meteo as before. The brief, its pop-up and widget, and chat answers all use it.
+- The weather card says in small print which service the forecast is from.
+
 ### 4.13.2
 - **"Try again" works.** Pix now knows you mean your last real question and answers it again.
 - **Weather for tomorrow and later** comes from the same forecast as the brief card, not a web search.

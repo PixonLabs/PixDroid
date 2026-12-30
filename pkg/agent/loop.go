@@ -124,7 +124,9 @@ func createToolRegistry(workspace string, restrict bool, cfg *config.Config, msg
 		registry.Register(searchTool)
 	}
 	registry.Register(tools.NewWebFetchTool(12000))
-	registry.Register(tools.NewWeatherTool())
+	weather := tools.NewWeatherTool()
+	weather.Config = cfg.Tools.Weather
+	registry.Register(weather)
 	registry.Register(tools.NewEmailTool(cfg))
 	registry.Register(tools.NewReadEmailTool(cfg))
 	registry.Register(tools.NewOpenAttachmentTool(cfg))

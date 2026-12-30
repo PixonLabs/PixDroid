@@ -75,6 +75,7 @@ func (s *Server) Start() error {
 	mux.HandleFunc("GET /api/email", s.authMiddleware(s.handleGetEmail))
 	mux.HandleFunc("PUT /api/email", s.authMiddleware(s.handlePutEmail))
 	mux.HandleFunc("POST /api/email/test", s.authMiddleware(s.handleTestEmail))
+	mux.HandleFunc("GET /api/weather/overlay", s.authMiddleware(s.handleWeatherOverlay))
 	mux.HandleFunc("GET /api/routines", s.authMiddleware(s.handleGetRoutines))
 	mux.HandleFunc("PUT /api/routines", s.authMiddleware(s.handlePutRoutines))
 	mux.HandleFunc("POST /api/translate", s.authMiddleware(s.handleTranslate))

@@ -1,6 +1,7 @@
 package io.pixdroid.brief
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -83,11 +84,35 @@ data class WeatherBrief(
     val weekLong: List<DayForecast> = emptyList(),
     val details: WeatherDetails = WeatherDetails(),
     val extras: WeatherExtras = WeatherExtras(),
+    /** The service the forecast is from, shown small on the card. */
+    val source: String = "Open-Meteo",
 )
 
 /** The sentence under "Tomorrow's outlook", e.g. "Mostly sunny tomorrow. High of 18°". */
 fun outlookFor(code: Int, hi: Int, tomorrow: Boolean = true): String =
     "${skyFor(code).text} ${if (tomorrow) "tomorrow" else "today"}. High of $hi°"
+
+/**
+ * Lays a keyed service's forecast (the backend's /api/weather/overlay, same field names) over Open-Meteo's,
+ * hour by hour and day by day. What it lacks stays Open-Meteo's.
+ */
+fun overlayWeather(base: String, overlay: String): String = try {
+    val root = Json.parseToJsonElement(base).jsonObject
+    val over = Json.parseToJsonElement(overlay).jsonObject
+    fun series(k: String): JsonObject {
+        val into = root[k]!!.jsonObject
+        val from = over[k]!!.jsonObject
+        val index = from.strs("time").withIndex().associate { it.value to it.index }
+        val times = into.strs("time")
+        return JsonObject(into.mapValues { (name, value) ->
+            val new = from[name] as? JsonArray
+            if (name == "time" || new == null || value !is JsonArray) value
+            else JsonArray(value.mapIndexed { i, old -> index[times.getOrNull(i)]?.let { new.getOrNull(it) }?.takeIf { it != JsonNull } ?: old })
+        })
+    }
+    val current = root["current"]!!.jsonObject + (over["current"] as? JsonObject).orEmpty()
+    JsonObject(root + mapOf("source" to over["source"]!!, "current" to JsonObject(current), "hourly" to series("hourly"), "daily" to series("daily"))).toString()
+} catch (_: Exception) { base }
 
 /** Reads Open-Meteo's forecast JSON (current, hourly, daily with timezone=auto). Null if it is not usable. */
 fun parseWeather(json: String, place: String, now: LocalDateTime): WeatherBrief? = try {
@@ -132,6 +157,7 @@ fun parseWeather(json: String, place: String, now: LocalDateTime): WeatherBrief?
         details = buildDetails(cur, hourly, daily, start, todayIdx, allDays.map { it ?: DayForecast("", 0, 0, 0) }),
         weekLong = weekLong,
         place = place,
+        source = root["source"]?.jsonPrimitive?.contentOrNull ?: "Open-Meteo",
         temp = Math.round(cur["temperature_2m"]!!.jsonPrimitive.double).toInt(),
         code = cur["weather_code"]?.jsonPrimitive?.intOrNull ?: 0,
         day = (cur["is_day"]?.jsonPrimitive?.intOrNull ?: 1) == 1,

@@ -2022,5 +2022,14 @@
     "cause": "New sections: a failed source, a headline in the greeting or an empty list could spoil the message.",
     "expect": "Headlines and prices show, an empty list leaves no heading, and the greeting never sees them.",
     "go_test": "TestComposeNewsAndInvestments"
+  },
+  {
+    "id": "weather-sources",
+    "version": "4.15.0",
+    "type": "fix",
+    "title": "Weather differed from the phone's app and came from one service",
+    "cause": "Only Open-Meteo was asked, ranked 15th of 20 in the Middle East by ForecastWatch.",
+    "expect": "A keyed service is used when it answers, the next one when it does not, and the card names it.",
+    "go_test": "TestWeatherSources_NextOneAnswers"
   }
 ]

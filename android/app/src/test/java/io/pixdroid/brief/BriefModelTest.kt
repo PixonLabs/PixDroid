@@ -34,6 +34,20 @@ class BriefModelTest {
                "temperature_2m_max":[17.6,19.0,19.2],"temperature_2m_min":[9.8,8.0,8.4]}}"""
 
     @Test
+    fun keyedServiceLaysOverOpenMeteoByTime() {
+        val over = """{"source":"Foreca","current":{"temperature_2m":19},
+          "hourly":{"time":["2026-12-18T01:00"],"precipitation_probability":[12],"weather_code":[null]},
+          "daily":{"time":["2026-12-19"],"temperature_2m_max":[21]}}"""
+        val w = parseWeather(overlayWeather(sample, over), "x", LocalDateTime.of(2026, 12, 18, 0, 43))!!
+        assertEquals("Foreca", w.source)
+        assertEquals(19, w.temp)
+        assertEquals(listOf(0, 12, 1), w.hours.take(3).map { it.pop })
+        assertEquals(2, w.hours[1].code) // nothing from the service, so Open-Meteo's stays
+        assertEquals(listOf(18, 21, 19), w.week.map { it.hi })
+        assertEquals("Open-Meteo", parseWeather(overlayWeather(sample, "nonsense"), "x", LocalDateTime.of(2026, 12, 18, 0, 43))!!.source)
+    }
+
+    @Test
     fun parsesOpenMeteo() {
         val w = parseWeather(sample, "Rishon LeZion", LocalDateTime.of(2026, 12, 18, 0, 43))!!
         assertEquals(13, w.temp)
