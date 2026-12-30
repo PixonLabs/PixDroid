@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -20,7 +21,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import io.pixdroid.backend.config.ConfigApiClient
 import io.pixdroid.core.ui.component.PlainRow
@@ -33,6 +37,27 @@ import org.koin.compose.koinInject
 
 /** The keyed weather services, in the order the backend tries them (config tools.weather). */
 internal val WEATHER_SERVICES = listOf("weather_channel" to "The Weather Channel", "microsoft" to "Microsoft (Azure Maps)", "foreca" to "Foreca")
+
+private data class KeyHelp(val name: String, val url: String, val steps: String)
+
+private val KEY_HELP = listOf(
+    KeyHelp(
+        "The Weather Channel", "https://developer.weather.com/register",
+        "1. Open the sign-up page and register.\n2. Open Dashboard and copy your API key.\n" +
+            "If it only offers a business trial or a contact form, there is no free personal key for you; use Foreca.",
+    ),
+    KeyHelp(
+        "Microsoft (Azure Maps)", "https://portal.azure.com",
+        "1. Sign in with a Microsoft account and start a free Azure account (it asks for a card).\n" +
+            "2. Create a resource, search Azure Maps, Create, pricing tier Gen2.\n" +
+            "3. Open it, then Authentication, and copy the Primary Key.",
+    ),
+    KeyHelp(
+        "Foreca (easiest, no card)", "https://business.foreca.com/weather-api/free-weather-api",
+        "1. Choose the Freemium plan and create an account.\n2. Verify your email.\n" +
+            "3. Open My API, tap Add new key and copy it.",
+    ),
+)
 
 internal data class ServiceKey(val on: Boolean = true, val key: String = "")
 
@@ -69,11 +94,27 @@ internal fun WeatherServicesRow() {
         },
     )
     val open = draft ?: return
+    var help by remember { mutableStateOf(false) }
+    val links = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = { draft = null },
-        title = { Text("Weather services") },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Weather services", Modifier.weight(1f))
+                TextButton(onClick = { help = !help }, Modifier.semantics { contentDescription = "How to get the keys" }) { Text(if (help) "Back" else "?") }
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (help) {
+                    KEY_HELP.forEach { h ->
+                        Text(h.name, style = MaterialTheme.typography.titleSmall)
+                        Text(h.steps)
+                        TextButton(onClick = { runCatching { links.openUri(h.url) } }) { Text("Open sign-up page") }
+                    }
+                    Text("Then tap Back, paste the key and Save.")
+                    return@Column
+                }
                 Text("Tried from the top. If none has a key or answers, Open-Meteo is used.")
                 WEATHER_SERVICES.forEach { (id, name) ->
                     val s = open.getValue(id)

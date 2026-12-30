@@ -425,6 +425,9 @@ PixDroid started as a fork of [ClawDroid](https://github.com/KarakuriAgent/clawd
 - **Choose your weather service.** Add your own key for The Weather Channel, Microsoft (Azure Maps) or Foreca and switch each on or off. They are tried in that order, and if none answers you get Open-Meteo as before. The brief, its pop-up and widget, and chat answers all use it.
 - The weather card says in small print which service the forecast is from.
 
+### 4.15.1
+- **How to get the weather keys.** Tap "?" on the Weather services screen for the steps and sign-up links for each service.
+
 ### 4.13.2
 - **"Try again" works.** Pix now knows you mean your last real question and answers it again.
 - **Weather for tomorrow and later** comes from the same forecast as the brief card, not a web search.
