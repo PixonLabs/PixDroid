@@ -43,8 +43,8 @@ private data class KeyHelp(val name: String, val url: String, val steps: String)
 private val KEY_HELP = listOf(
     KeyHelp(
         "The Weather Channel", "https://developer.weather.com/register",
-        "1. Open the sign-up page and register.\n2. Open Dashboard and copy your API key.\n" +
-            "If it only offers a business trial or a contact form, there is no free personal key for you; use Foreca.",
+        "New free keys are only given in the United States and Canada for now. Elsewhere, use Foreca. " +
+            "If you already have a key, paste it.",
     ),
     KeyHelp(
         "Microsoft (Azure Maps)", "https://portal.azure.com",
