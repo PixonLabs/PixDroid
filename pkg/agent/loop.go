@@ -1267,10 +1267,8 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 		}
 		// Events of a weekly repeat on the wrong weekday are refused before anything of their call runs.
 		refused := offDayRefusals(opts.UserMessage, calls, origin)
-		var prefetched map[int]*tools.ToolResult
-		if !fromSteps && len(calls) == len(modelCalls) && len(refused) == 0 { // steps and repeats run strictly in order
-			prefetched = al.prefetchParallel(ctx, response.ToolCalls, limitErrs, opts)
-		}
+		skipped := func(i int) bool { return limitErrs[i] != nil || refused[origin[i]] != "" }
+		prefetched := map[int]toolRun{} // reads run side by side ahead of their turn
 		stepFailed, allChanges, recorded := false, true, 0
 		outputs, media := make([][]string, len(modelCalls)), make([][]string, len(modelCalls))
 		record := func(idx int, content string, files []string) {
@@ -1373,6 +1371,7 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 			}
 
 			var toolResult *tools.ToolResult
+			var took time.Duration // set only for a call that already ran side by side
 			toolStart := time.Now()
 			plannedText := ""
 			if a, _ := tc.Arguments["action"].(string); tc.Name == "android" && a == "create_event" && eventPlan == nil && createdEvents[eventKey(tc.Arguments)] {
@@ -1399,18 +1398,26 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 					plannedText = strings.Join(texts, " ")
 				}
 				tc.Arguments = eventPlan[0]
-			} else if r, ok := prefetched[idx]; ok {
-				toolResult = r
 			} else {
-				toolResult = al.tools.ExecuteWithContext(ctx, tc.Name, tc.Arguments, opts.Channel, opts.ChatID, asyncCallback)
+				if _, ok := prefetched[idx]; !ok && tools.ParallelSafe(tc.Name, tc.Arguments) {
+					al.runReads(ctx, response.ToolCalls, idx, skipped, opts, prefetched)
+				}
+				if r, ok := prefetched[idx]; ok {
+					toolResult, took = r.result, r.took
+				} else {
+					toolResult = al.tools.ExecuteWithContext(ctx, tc.Name, tc.Arguments, opts.Channel, opts.ChatID, asyncCallback)
+				}
 				if a, _ := tc.Arguments["action"].(string); tc.Name == "android" && a == "create_event" && !toolResult.IsError && toolResult.Err == nil {
 					createdEvents[eventKey(tc.Arguments)] = true
 				}
 			}
+			if took == 0 {
+				took = time.Since(toolStart)
+			}
 			debuglog.Default.Addf("tool", "%s %s -> error=%v %dms %q", tc.Name, debuglog.Clip(fmt.Sprint(tc.Arguments), 160),
-				toolResult.IsError, time.Since(toolStart).Milliseconds(), debuglog.Clip(toolResult.ForLLM, 240))
+				toolResult.IsError, took.Milliseconds(), debuglog.Clip(toolResult.ForLLM, 240))
 
-			al.thought(opts, toolThought(tc.Name, tc.Arguments, locale, toolResult.IsError || toolResult.Err != nil, time.Since(toolStart)))
+			al.thought(opts, toolThought(tc.Name, tc.Arguments, locale, toolResult.IsError || toolResult.Err != nil, took))
 
 			failed := toolResult.IsError || toolResult.Err != nil
 			mistakes.tool(iteration, tc.Name, tc.Arguments, toolResult.ForLLM, failed)
@@ -1485,7 +1492,7 @@ func (al *AgentLoop) runLLMIteration(ctx context.Context, messages []providers.M
 				for k := idx + 1; k < len(response.ToolCalls); k++ {
 					content := "Not run: the request was cancelled."
 					if r, ok := prefetched[k]; ok {
-						content = r.ForLLM
+						content = r.result.ForLLM
 					}
 					record(k, content, nil)
 				}
@@ -2071,50 +2078,44 @@ func calledUnofferedTool(errMsg string) bool {
 	return strings.Contains(errMsg, "tool_use_failed") || strings.Contains(errMsg, "was not in request.tools")
 }
 
-// prefetchParallel runs tool calls concurrently when the response contains several
-// independent calls. Anything that depends on order (UI taps, device state, app
-// launches) disables parallelism for the whole batch. Returns results keyed by index.
-func (al *AgentLoop) prefetchParallel(ctx context.Context, calls []providers.ToolCall, limitErrs []error, opts processOptions) map[int]*tools.ToolResult {
-	if len(calls) < 2 {
-		return nil
-	}
-	for _, tc := range calls {
-		if tc.Name == "android" {
-			a, _ := tc.Arguments["action"].(string)
-			if tools.IsOrderSensitive(a) {
-				return nil
-			}
-		} else if !parallelSafeTool(tc.Name) {
-			return nil
+// toolRun is the answer of a call that ran ahead of its turn, and how long it took.
+type toolRun struct {
+	result *tools.ToolResult
+	took   time.Duration
+}
+
+// runReads runs the unbroken run of read-only calls that starts at from side by side, at most 8 at a time.
+// A change ends the run, so a read after it sees it. A lone call is left to the caller.
+func (al *AgentLoop) runReads(ctx context.Context, calls []providers.ToolCall, from int, skipped func(int) bool, opts processOptions, done map[int]toolRun) {
+	var run []int
+	for i := from; i < len(calls) && tools.ParallelSafe(calls[i].Name, calls[i].Arguments); i++ {
+		if !skipped(i) {
+			run = append(run, i)
 		}
 	}
-	results := make(map[int]*tools.ToolResult, len(calls))
+	if len(run) < 2 {
+		return
+	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	for i, tc := range calls {
-		if limitErrs[i] != nil {
-			continue
+	slots := make(chan struct{}, 8)
+	for _, i := range run {
+		slots <- struct{}{}
+		if ctx.Err() != nil {
+			break // stopped by the user: the reads still queued must not start
 		}
 		wg.Add(1)
 		go func(i int, tc providers.ToolCall) {
 			defer wg.Done()
+			defer func() { <-slots }()
+			start := time.Now()
 			r := al.tools.ExecuteWithContext(ctx, tc.Name, tc.Arguments, opts.Channel, opts.ChatID, nil)
 			mu.Lock()
-			results[i] = r
+			done[i] = toolRun{r, time.Since(start)}
 			mu.Unlock()
-		}(i, tc)
+		}(i, calls[i])
 	}
 	wg.Wait()
-	return results
-}
-
-// parallelSafeTool lists read-only tools that can run side by side.
-func parallelSafeTool(name string) bool {
-	switch name {
-	case "web_search", "web_fetch", "read_file", "list_dir", "weather", "read_email":
-		return true
-	}
-	return false
 }
 
 // callLLM calls the provider, streaming text to the app as it is generated when the client

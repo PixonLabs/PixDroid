@@ -169,3 +169,31 @@ func TestComposeNewsAndInvestments(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestGreetingDoesNotWaitForInvestments(t *testing.T) {
+	greeted := make(chan struct{})
+	got := Compose(context.Background(), ComposeInput{
+		Sections: []string{SectionInvestments, SectionNowPlaying}, Now: time.Date(2026, 12, 28, 8, 0, 0, 0, time.UTC),
+		Exec: func(_ context.Context, _ string, args map[string]interface{}) (string, error) {
+			if args["card"] != "investments" {
+				return "Song", nil
+			}
+			select {
+			case <-greeted:
+				return "- Teva up", nil
+			case <-time.After(5 * time.Second):
+				return "", errors.New("the greeting waited")
+			}
+		},
+		Write: func(_ context.Context, system, _ string) (string, error) {
+			if strings.Contains(system, "a greeting that starts") {
+				close(greeted)
+				return "Good morning.", nil
+			}
+			return "- Song", nil
+		},
+	})
+	if !strings.Contains(got, "- Teva up") {
+		t.Fatal(got)
+	}
+}

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +18,9 @@ var shippingTerms = []string{
 	"FROM aliexpress", "FROM cainiao", "FROM ksp", "FROM israelpost", "FROM hfd", "FROM dhl", "FROM fedex", "FROM ups.com",
 	"SUBJECT shipped", "SUBJECT tracking", "SUBJECT delivery", "SUBJECT package", "SUBJECT parcel", "SUBJECT shipment",
 }
+
+// Tracking numbers are in the text, which comes first: the cap keeps attachments out of memory when 20 mails arrive at once.
+const shippingPeek = 200000
 
 // Shipping reads the newest mails of the last days that look like they are about a parcel, whole and read-only.
 func Shipping(acct config.EmailConfig, days, limit int) ([]Full, error) {
@@ -60,21 +63,25 @@ func shippingOver(conn io.ReadWriter, acct config.EmailConfig, since time.Time, 
 		ids = ids[len(ids)-limit:]
 	}
 	var out []Full
-	for i := len(ids) - 1; i >= 0; i-- { // newest first
-		resp, err := c.run("UID FETCH " + ids[i] + " (BODY.PEEK[])")
+	if len(ids) > 0 {
+		// One request for all of them: a round trip per message was most of the wait.
+		resp, err := c.run(fmt.Sprintf("UID FETCH %s (BODY.PEEK[]<0.%d>)", strings.Join(ids, ","), shippingPeek))
 		if err != nil {
-			continue
+			return nil, err
 		}
-		joined := strings.Join(resp, "\n")
-		first, last := strings.Index(joined, "\x00"), strings.LastIndex(joined, "\x00")
-		if first < 0 || last <= first {
-			continue
+		for _, line := range resp {
+			first, last := strings.Index(line, "\x00"), strings.LastIndex(line, "\x00")
+			if first < 0 || last <= first {
+				continue
+			}
+			uid := atoiOr(reUID.FindStringSubmatch(line[:first] + line[last:]))
+			if f, err := ParseFull(line[first+1:last], false, uid); err == nil {
+				out = append(out, *f)
+			}
 		}
-		uid, _ := strconv.Atoi(ids[i])
-		if f, err := ParseFull(joined[first+1:last], false, uid); err == nil {
-			out = append(out, *f)
-		}
+		// Newest first; the server answers in its own order.
+		slices.SortFunc(out, func(a, b Full) int { return b.UID - a.UID })
 	}
-	_, _ = c.run("LOGOUT")
+	c.logout()
 	return out, nil
 }

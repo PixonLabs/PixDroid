@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/JoyBoy0110/pixdroid/pkg/config"
 )
@@ -91,5 +92,55 @@ func TestWeatherSources_FreeServices(t *testing.T) {
 			*o.Hourly.at("precipitation_probability", 0) != 12 || *o.Daily.at("temperature_2m_max", 0) != 19 {
 			t.Errorf("%s: unexpected %+v", name, o)
 		}
+	}
+}
+
+func TestWeatherSources_AsksItsThreeRequestsTogether(t *testing.T) {
+	for name, pick := range map[string]func(config.WeatherSourceConfig) config.WeatherToolsConfig{
+		"azure": func(c config.WeatherSourceConfig) config.WeatherToolsConfig {
+			return config.WeatherToolsConfig{Microsoft: c}
+		},
+		"openWeather": func(c config.WeatherSourceConfig) config.WeatherToolsConfig {
+			return config.WeatherToolsConfig{OpenWeather: c}
+		},
+		"foreca": func(c config.WeatherSourceConfig) config.WeatherToolsConfig {
+			return config.WeatherToolsConfig{Foreca: c}
+		},
+	} {
+		arrived, all := make(chan struct{}, 3), make(chan struct{})
+		go func() {
+			for i := 0; i < 3; i++ {
+				<-arrived
+			}
+			close(all)
+		}()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			arrived <- struct{}{}
+			select {
+			case <-all:
+			case <-time.After(2 * time.Second):
+				t.Errorf("%s: requests did not overlap", name)
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{}`))
+		}))
+		ws := NewWeatherSources()
+		ws.azureURL, ws.owmURL, ws.forecaURL = srv.URL, srv.URL, srv.URL
+		ws.Fetch(context.Background(), pick(config.WeatherSourceConfig{Enabled: true, APIKey: "k"}), 32, 34)
+		srv.Close()
+	}
+}
+
+func TestWeatherTool_OpenMeteoFailingIsStillAnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	tool := NewWeatherTool()
+	tool.baseURL, tool.sources.forecaURL = srv.URL, srv.URL
+	tool.Config.Foreca = config.WeatherSourceConfig{Enabled: true, APIKey: "k"}
+	res := tool.Execute(context.Background(), map[string]interface{}{"latitude": 32.0, "longitude": 34.0})
+	if !res.IsError || !strings.Contains(res.ForLLM, "could not get the weather") {
+		t.Fatal(res.ForLLM)
 	}
 }

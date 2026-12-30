@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/JoyBoy0110/pixdroid/pkg/config"
+	"github.com/JoyBoy0110/pixdroid/pkg/logger"
 )
 
 const defaultForecastDays = 3 // today, tomorrow and the day after, without spending tokens on two weeks
@@ -136,6 +137,19 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 	}
 	q.Set("forecast_days", strconv.Itoa(min(max(days, 1), 16)))
 
+	// The keyed service is asked alongside Open-Meteo. Buffered, so it never blocks when Open-Meteo fails.
+	overlay := make(chan *WeatherOverlay, 1)
+	go func(cfg config.WeatherToolsConfig) {
+		var o *WeatherOverlay
+		defer func() {
+			if r := recover(); r != nil {
+				logger.ErrorCF("tool", "Weather service crashed", map[string]interface{}{"panic": fmt.Sprint(r)})
+			}
+			overlay <- o
+		}()
+		o = t.sources.Fetch(ctx, cfg, lat, lon)
+	}(t.Config)
+
 	var f struct {
 		Current struct {
 			Temp    float64 `json:"temperature_2m"`
@@ -159,7 +173,7 @@ func (t *WeatherTool) Execute(ctx context.Context, args map[string]interface{}) 
 	}
 
 	source := "Open-Meteo"
-	if o := t.sources.Fetch(ctx, t.Config, lat, lon); o != nil {
+	if o := <-overlay; o != nil {
 		source = o.Source
 		cur := func(k string, v *float64) {
 			if n, ok := o.Current[k]; ok {

@@ -20,6 +20,7 @@ import io.pixdroid.core.data.local.dao.MessageDao
 import io.pixdroid.core.domain.model.Conversation
 import io.pixdroid.reminders.Reminders
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -219,21 +220,24 @@ object BriefRepository {
         val at = sp.getLong("json_at", 0L)
         val near = sp.getString("json_ll", "") == ll
         if (!force && cached != null && near && System.currentTimeMillis() - at < CACHE_MS) {
-            parseWeather(cached, place, now)?.let { return withExtras(it, lat, lon, parts, now) to null }
+            parseWeather(cached, place, now)?.let { return withExtras(it, extrasAsync(lat, lon, parts, now)) to null }
         }
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,pressure_msl,wind_speed_10m,wind_direction_10m" +
             "&hourly=temperature_2m,precipitation_probability,weather_code,relative_humidity_2m,dew_point_2m,pressure_msl,visibility,uv_index,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max" +
             "&timezone=auto&past_days=1&forecast_days=16"
+        // Started before the forecast, so none of them waits for another.
+        val extras = extrasAsync(lat, lon, parts, now)
+        val keyed = feedScope.async { keyedForecast(lat, lon) }
         return try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 8000 }
             val open = conn.inputStream.bufferedReader().use { it.readText() }
-            val body = keyedForecast(lat, lon)?.let { overlayWeather(open, it) } ?: open
+            val body = runBlocking { keyed.await() }?.let { overlayWeather(open, it) } ?: open
             val w = parseWeather(body, place, now)
             if (w != null) sp.edit().putString("json", body).putLong("json_at", System.currentTimeMillis())
                 .putInt("json_v", FORECAST_VERSION).putString("json_ll", ll).apply()
-            (w?.let { withExtras(it, lat, lon, parts, now) }) to if (w == null) "The weather service sent something unexpected." else null
+            (w?.let { withExtras(it, extras) }) to if (w == null) "The weather service sent something unexpected." else null
         } catch (t: Throwable) {
             AppLog.add("brief", "weather failed: ${t.javaClass.simpleName}")
             (cached?.let { parseWeather(it, place, now) }) to "Weather is offline right now."
@@ -241,8 +245,8 @@ object BriefRepository {
     }
 
     /** The forecast of a service the owner has a key for, or null: no key, none answered, or the backend is off. */
-    private fun keyedForecast(lat: Double, lon: Double): String? = runCatching {
-        runBlocking { withTimeoutOrNull(20_000L) { GlobalContext.get().get<ConfigApiClient>().getWeatherOverlay(lat, lon) } }
+    private suspend fun keyedForecast(lat: Double, lon: Double): String? = runCatching {
+        withTimeoutOrNull(20_000L) { GlobalContext.get().get<ConfigApiClient>().getWeatherOverlay(lat, lon) }
     }.getOrNull()
 
     // ── Air quality, pollen and moon: two small extra services, asked only when a part needs them ──
@@ -263,23 +267,29 @@ object BriefRepository {
         }
     }
 
-    private fun withExtras(w: WeatherBrief, lat: Double, lon: Double, parts: Set<String>, now: LocalDateTime): WeatherBrief {
-        var ex = WeatherExtras()
-        val needAir = "aqi" in parts || "pollen" in parts || "running" in parts
-        if (needAir) {
+    private fun withExtras(w: WeatherBrief, extras: Deferred<WeatherExtras>): WeatherBrief =
+        w.copy(extras = runBlocking { extras.await() })
+
+    private fun extrasAsync(lat: Double, lon: Double, parts: Set<String>, now: LocalDateTime): Deferred<WeatherExtras> = feedScope.async {
+        val air = async {
+            if ("aqi" !in parts && "pollen" !in parts && "running" !in parts) return@async null
             val pollen = if ("pollen" in parts) ",alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen" else ""
             fetchText("air:%.2f,%.2f".format(Locale.US, lat, lon),
                 "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$lat&longitude=$lon&current=us_aqi$pollen&timezone=auto")
-                ?.let { ex = ex.plus(parseAir(it)) }
+                ?.let { parseAir(it) }
         }
-        if ("moon" in parts) {
+        val moon = async {
+            if ("moon" !in parts) return@async null
             val offset = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).id.let { if (it == "Z") "+00:00" else it }
             fetchText("moon:%.2f,%.2f:".format(Locale.US, lat, lon) + now.toLocalDate(),
                 "https://api.met.no/weatherapi/sunrise/3.0/moon?lat=${"%.4f".format(Locale.US, lat)}&lon=${"%.4f".format(Locale.US, lon)}&date=${now.toLocalDate()}&offset=${java.net.URLEncoder.encode(offset, "UTF-8")}",
                 mapOf("User-Agent" to "PixDroid github.com/PixonLabs/PixDroid"))
-                ?.let { ex = ex.plus(parseMoon(it)) }
+                ?.let { parseMoon(it) }
         }
-        return w.copy(extras = ex)
+        var ex = WeatherExtras()
+        air.await()?.let { ex = ex.plus(it) }
+        moon.await()?.let { ex = ex.plus(it) }
+        ex
     }
 
     @Suppress("MissingPermission")

@@ -2049,5 +2049,14 @@
     "cause": "New feature: more services to choose from.",
     "expect": "WeatherAPI, Visual Crossing and Tomorrow.io are read in the overlay shape.",
     "go_test": "TestWeatherSources_FreeServices"
+  },
+  {
+    "id": "parallel-double-events",
+    "version": "4.16.1",
+    "type": "fix",
+    "title": "Two events added in one reply were saved twice, once on the wrong day",
+    "cause": "All calls of a reply ran at once before the weekday fix and the duplicate check, which then added them again.",
+    "expect": "Changes run one at a time after their checks; only reads run side by side.",
+    "go_test": "TestCorrectedEventsAreAddedOnlyOnce|TestSameEventTwiceIsAddedOnce|TestReadsAroundAChangeKeepTheirOrder"
   }
 ]

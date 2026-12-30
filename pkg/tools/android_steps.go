@@ -218,6 +218,28 @@ var readOnlyActions = map[string]bool{
 	briefDataAction: true,
 }
 
+// parallelReads are the android actions that only ask the phone for data: nothing on screen, no other app opened.
+var parallelReads = map[string]bool{
+	"search_apps": true, "app_info": true, "list_reminders": true, "query_events": true, "list_calendars": true,
+	"search_contacts": true, "get_contact_detail": true, "now_playing": true, "get_current_location": true,
+	"read_notifications": true, briefDataAction: true,
+}
+
+// ParallelSafe reports whether a call only reads and may run side by side with other reads.
+func ParallelSafe(name string, args map[string]interface{}) bool {
+	switch name {
+	case "android":
+		action, _ := args["action"].(string)
+		return parallelReads[action]
+	case "track_packages":
+		signIn, _ := toBool(args["sign_in"])
+		return !signIn
+	case "web_search", "web_fetch", "read_file", "list_dir", "weather", "read_email", "open_email_attachment":
+		return true
+	}
+	return false
+}
+
 // SkippedDeletion is the result of a delete step that was not run after an earlier step failed.
 const SkippedDeletion = "Skipped: an earlier step failed, so nothing was deleted."
 

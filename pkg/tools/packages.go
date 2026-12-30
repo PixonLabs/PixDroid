@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/JoyBoy0110/pixdroid/pkg/config"
 	"github.com/JoyBoy0110/pixdroid/pkg/mail"
@@ -58,9 +59,31 @@ func (t *PackagesTool) Execute(ctx context.Context, args map[string]interface{})
 	query, _ := args["query"].(string)
 	history, _ := toBool(args["history"])
 
+	// The three sources are asked side by side. The mail stays on this goroutine, where the registry recovers a panic.
+	var fromShop string
+	var shopErr error
+	var notes *ToolResult
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil { // a panic here would take the whole backend down
+				shopErr = fmt.Errorf("crashed: %v", r)
+			}
+		}()
+		fromShop, shopErr = t.shop.Orders(ctx, strings.TrimSpace(query), history)
+	}()
+	go func() {
+		defer wg.Done()
+		channel, chatID := chatFrom(ctx, "", "")
+		notes = t.registry.ExecuteWithContext(ctx, "android", map[string]interface{}{"action": "read_notifications", "since_minutes": 10080, "limit": 100}, channel, chatID, nil)
+	}()
+	mails, mailErr := t.mails()
+	wg.Wait()
+
 	var b strings.Builder
-	fromShop, err := t.shop.Orders(ctx, strings.TrimSpace(query), history)
-	switch {
+	switch err := shopErr; {
 	case errors.Is(err, shop.ErrNotConnected):
 		b.WriteString("Shop isn't connected. Offer to connect it (track_packages with sign_in=true).\n")
 	case errors.Is(err, shop.ErrPending):
@@ -75,18 +98,17 @@ func (t *PackagesTool) Execute(ctx context.Context, args map[string]interface{})
 	}
 
 	var found []parcel
-	if mails, err := t.mails(); err != nil {
-		fmt.Fprintf(&b, "Mail was not checked: %v\n", err)
+	if mailErr != nil {
+		fmt.Fprintf(&b, "Mail was not checked: %v\n", mailErr)
 	} else {
 		for _, m := range mails {
 			found = append(found, parcel{m.Date.Local().Format("2 Jan") + " email from " + m.From, m.Subject, m.Subject + "\n" + m.Text})
 		}
 	}
-	channel, chatID := chatFrom(ctx, "", "")
-	if r := t.registry.ExecuteWithContext(ctx, "android", map[string]interface{}{"action": "read_notifications", "since_minutes": 10080, "limit": 100}, channel, chatID, nil); r.IsError {
+	if notes.IsError {
 		b.WriteString("Notifications were not checked (the notifications category or access is off).\n")
 	} else {
-		for _, line := range strings.Split(r.ForLLM, "\n") {
+		for _, line := range strings.Split(notes.ForLLM, "\n") {
 			if strings.HasPrefix(line, "[") {
 				found = append(found, parcel{"notification", line, line})
 			}

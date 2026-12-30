@@ -67,7 +67,7 @@ func getOver(conn io.ReadWriter, acct config.EmailConfig, uid int) (*Full, error
 	if err != nil {
 		return nil, err
 	}
-	_, _ = c.run("LOGOUT")
+	c.logout()
 	joined := strings.Join(resp, "\n")
 	first, last := strings.Index(joined, "\x00"), strings.LastIndex(joined, "\x00")
 	if first < 0 || last <= first {

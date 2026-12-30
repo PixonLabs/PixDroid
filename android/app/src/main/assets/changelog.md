@@ -298,6 +298,11 @@
 ### 4.16.0
 - **Three more weather services:** WeatherAPI, Visual Crossing and Tomorrow.io, all with free keys. They are tried after Microsoft, Foreca and OpenWeather. The "?" on the Weather services screen has the sign-up steps for each.
 
+### 4.16.1
+- **Faster parcels and mail.** Shipping mails are read in one request instead of one by one, and Shop, mail and notifications are checked at the same time. Several mails open side by side, at most six at once so the mail server does not refuse them.
+- **Faster daily brief.** The greeting no longer waits for prices and news, and the weather services are asked together.
+- **No more double events.** Two events added in one go could be saved twice, once on the wrong day. Changes now run one at a time, in order; only lookups run side by side.
+
 ### 4.13.2
 - **"Try again" works.** Pix now knows you mean your last real question and answers it again.
 - **Weather for tomorrow and later** comes from the same forecast as the brief card, not a web search.

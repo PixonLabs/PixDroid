@@ -3,6 +3,7 @@ package dailyreview
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -210,7 +211,7 @@ func Compose(ctx context.Context, in ComposeInput) string {
 	}
 	texts := map[string]string{}
 	var mu sync.Mutex
-	var wg sync.WaitGroup
+	var wg, feeds sync.WaitGroup // the greeting never uses the feeds, so it does not wait for them
 	for _, sec := range DisplayOrder {
 		if !want[sec] {
 			continue
@@ -219,9 +220,13 @@ func Compose(ctx context.Context, in ComposeInput) string {
 		if !ok {
 			continue
 		}
-		wg.Add(1)
+		group := &wg
+		if sec == SectionNews || sec == SectionInvestments {
+			group = &feeds
+		}
+		group.Add(1)
 		go func(sec string, job partJob) {
-			defer wg.Done()
+			defer group.Done()
 			pctx, cancel := context.WithTimeout(ctx, in.PartTimeout)
 			defer cancel()
 			text := runPart(pctx, in, sec, job)
@@ -234,13 +239,18 @@ func Compose(ctx context.Context, in ComposeInput) string {
 		}(sec, job)
 	}
 	wg.Wait()
+	mu.Lock()
+	own := maps.Clone(texts)
+	mu.Unlock()
+	hello := greeting(ctx, in, own)
+	feeds.Wait()
 	var sections []string
 	for _, sec := range DisplayOrder {
 		if t, ok := texts[sec]; ok {
 			sections = append(sections, Heading(sec)+"\n"+t)
 		}
 	}
-	return greeting(ctx, in, texts) + "\n\n" + strings.Join(sections, "\n\n")
+	return hello + "\n\n" + strings.Join(sections, "\n\n")
 }
 
 func (in ComposeInput) systemPrompt(extra string) string {

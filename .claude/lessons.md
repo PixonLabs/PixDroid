@@ -11,3 +11,4 @@
 - An app note put inside the user's message was read as the user's own text ("the dates you provided"). Rule: text the app adds to a message says who wrote it.
 - The brief showed tomorrow's reminder as today's: every pending reminder went to the model to judge. Rule: filter by date in code before the model sees the data.
 - Sent Naor to a Weather Channel sign-up that refuses Israel (US and Canada only). Cause: took the free-key banner as open to everyone. Rule: check a service's eligibility by country before recommending or building on it.
+- Two events added in one reply were saved twice, once on the wrong day: all calls ran at once before the date fix. Rule: only reads run side by side; changes run one at a time, after their checks.

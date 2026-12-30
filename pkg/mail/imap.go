@@ -134,6 +134,12 @@ func (c *imapConn) run(cmd string) ([]string, error) {
 	}
 }
 
+// logout does not wait for the answer: the connection is closed right after.
+func (c *imapConn) logout() {
+	c.seq++
+	_, _ = fmt.Fprintf(c.w, "a%d LOGOUT\r\n", c.seq)
+}
+
 func quoteIMAP(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
@@ -183,7 +189,7 @@ func recentOver(conn io.ReadWriter, acct config.EmailConfig, opts ReadOptions, n
 		// Newest first; the server answers in its own order.
 		slices.SortFunc(out, func(a, b Summary) int { return b.UID - a.UID })
 	}
-	_, _ = c.run("LOGOUT")
+	c.logout()
 	return out, nil
 }
 

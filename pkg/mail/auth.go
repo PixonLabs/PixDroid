@@ -11,9 +11,14 @@ import (
 
 var errLogin = errors.New("the mail server refused the login")
 
+// Mail servers refuse too many connections at once, and the assistant may open many mails together.
+var connSlots = make(chan struct{}, 6)
+
 // withSecret runs f with the account ready to log in. For a Google account the password field carries
 // a one-hour token, and a refused one is swapped for a new one once.
 func withSecret(acct config.EmailConfig, f func(config.EmailConfig) error) error {
+	connSlots <- struct{}{}
+	defer func() { <-connSlots }()
 	if !acct.Google || !acct.Configured() {
 		return f(acct)
 	}

@@ -162,16 +162,6 @@ func (t *AndroidTool) advertisedActions() []androidAction {
 	return out
 }
 
-// IsOrderSensitive reports whether an android action must not run concurrently with
-// others (it changes what is on screen or device state that later actions depend on).
-func IsOrderSensitive(action string) bool {
-	switch ActionCategory(action) {
-	case "ui", "device_control", "settings", "app", "intent", "":
-		return true
-	}
-	return false
-}
-
 // lastUserText returns the text of the most recent non-empty message from the user.
 func LastUserText(contents []string) string {
 	for i := len(contents) - 1; i >= 0; i-- {

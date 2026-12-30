@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/JoyBoy0110/pixdroid/pkg/config"
@@ -120,6 +121,22 @@ func (w *WeatherSources) get(ctx context.Context, u string, q url.Values, out in
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	return err == nil && json.Unmarshal(body, out) == nil
+}
+
+// together runs a service's requests side by side and reports which worked; a panic counts as a failed one.
+func together(requests ...func() bool) []bool {
+	ok := make([]bool, len(requests))
+	var wg sync.WaitGroup
+	for i, request := range requests {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { _ = recover() }()
+			ok[i] = request()
+		}()
+	}
+	wg.Wait()
+	return ok
 }
 
 func num(v float64) *float64 { return &v }
@@ -239,16 +256,7 @@ func (w *WeatherSources) openWeather(ctx context.Context, key string, lat, lon f
 	local := func(a answer, t int64) string { return time.Unix(t+a.Offset, 0).UTC().Format("2006-01-02T15:04") }
 
 	// shortcut: one page is 20 hours, later hours stay Open-Meteo's; follow "next" if the far hours matter.
-	var h answer
-	if !w.get(ctx, base+"timeline/1h", q, &h) {
-		return nil
-	}
-	for _, r := range h.Data {
-		o.Hourly.add(local(h, r.Time), map[string]*float64{
-			"temperature_2m": r.Temp, "precipitation_probability": times(r.Pop, 100), "weather_code": r.Weather.code(), "is_day": r.Weather.day(),
-		})
-	}
-
+	var h, c answer
 	var d struct {
 		Offset int64 `json:"timezone_offset"`
 		Data   []struct {
@@ -261,9 +269,20 @@ func (w *WeatherSources) openWeather(ctx context.Context, key string, lat, lon f
 			Weather owmWeather `json:"weather"`
 		} `json:"data"`
 	}
-	if !w.get(ctx, base+"timeline/1day", q, &d) {
+	ok := together(
+		func() bool { return w.get(ctx, base+"timeline/1h", q, &h) },
+		func() bool { return w.get(ctx, base+"timeline/1day", q, &d) },
+		func() bool { return w.get(ctx, base+"current", q, &c) },
+	)
+	if !ok[0] || !ok[1] {
 		return nil
 	}
+	for _, r := range h.Data {
+		o.Hourly.add(local(h, r.Time), map[string]*float64{
+			"temperature_2m": r.Temp, "precipitation_probability": times(r.Pop, 100), "weather_code": r.Weather.code(), "is_day": r.Weather.day(),
+		})
+	}
+
 	for _, r := range d.Data {
 		o.Daily.add(cut(local(answer{Offset: d.Offset}, r.Time), 10), map[string]*float64{
 			"temperature_2m_max": r.Temp.Max, "temperature_2m_min": r.Temp.Min,
@@ -271,8 +290,7 @@ func (w *WeatherSources) openWeather(ctx context.Context, key string, lat, lon f
 		})
 	}
 
-	var c answer
-	if w.get(ctx, base+"current", q, &c) && len(c.Data) > 0 {
+	if ok[2] && len(c.Data) > 0 {
 		r := c.Data[0]
 		setIf(o.Current, "temperature_2m", r.Temp)
 		setIf(o.Current, "apparent_temperature", r.Feels)
@@ -326,19 +344,6 @@ func (w *WeatherSources) azure(ctx context.Context, key string, lat, lon float64
 			IsDay *bool      `json:"isDaylight"`
 		} `json:"forecasts"`
 	}
-	u := w.azureURL + "/weather/forecast/hourly/json"
-	if !w.get(ctx, u, with("72"), &h) && !w.get(ctx, u, with("24"), &h) {
-		return nil
-	}
-	for _, f := range h.Forecasts {
-		var day *float64
-		if f.IsDay != nil {
-			day = boolNum(*f.IsDay)
-		}
-		o.Hourly.add(cut(f.Date, 16), map[string]*float64{
-			"temperature_2m": f.Temp.Value, "precipitation_probability": f.Pop, "weather_code": azureCode(f.Icon), "is_day": day,
-		})
-	}
 
 	type half struct {
 		Icon *int     `json:"iconCode"`
@@ -354,20 +359,6 @@ func (w *WeatherSources) azure(ctx context.Context, key string, lat, lon float64
 			Day   half `json:"day"`
 			Night half `json:"night"`
 		} `json:"forecasts"`
-	}
-	u = w.azureURL + "/weather/forecast/daily/json"
-	if !w.get(ctx, u, with("10"), &d) && !w.get(ctx, u, with("5"), &d) {
-		return nil
-	}
-	for _, f := range d.Forecasts {
-		pop := f.Day.Pop
-		if n := f.Night.Pop; n != nil && (pop == nil || *n > *pop) {
-			pop = n
-		}
-		o.Daily.add(cut(f.Date, 10), map[string]*float64{
-			"temperature_2m_max": f.Temp.Max.Value, "temperature_2m_min": f.Temp.Min.Value,
-			"precipitation_probability_max": pop, "weather_code": azureCode(f.Day.Icon),
-		})
 	}
 
 	var c struct {
@@ -385,7 +376,42 @@ func (w *WeatherSources) azure(ctx context.Context, key string, lat, lon float64
 			} `json:"wind"`
 		} `json:"results"`
 	}
-	if w.get(ctx, w.azureURL+"/weather/currentConditions/json", q, &c) && len(c.Results) > 0 {
+	ok := together(
+		func() bool {
+			u := w.azureURL + "/weather/forecast/hourly/json"
+			return w.get(ctx, u, with("72"), &h) || w.get(ctx, u, with("24"), &h)
+		},
+		func() bool {
+			u := w.azureURL + "/weather/forecast/daily/json"
+			return w.get(ctx, u, with("10"), &d) || w.get(ctx, u, with("5"), &d)
+		},
+		func() bool { return w.get(ctx, w.azureURL+"/weather/currentConditions/json", q, &c) },
+	)
+	if !ok[0] || !ok[1] {
+		return nil
+	}
+	for _, f := range h.Forecasts {
+		var day *float64
+		if f.IsDay != nil {
+			day = boolNum(*f.IsDay)
+		}
+		o.Hourly.add(cut(f.Date, 16), map[string]*float64{
+			"temperature_2m": f.Temp.Value, "precipitation_probability": f.Pop, "weather_code": azureCode(f.Icon), "is_day": day,
+		})
+	}
+
+	for _, f := range d.Forecasts {
+		pop := f.Day.Pop
+		if n := f.Night.Pop; n != nil && (pop == nil || *n > *pop) {
+			pop = n
+		}
+		o.Daily.add(cut(f.Date, 10), map[string]*float64{
+			"temperature_2m_max": f.Temp.Max.Value, "temperature_2m_min": f.Temp.Min.Value,
+			"precipitation_probability_max": pop, "weather_code": azureCode(f.Day.Icon),
+		})
+	}
+
+	if ok[2] && len(c.Results) > 0 {
 		r := c.Results[0]
 		setIf(o.Current, "temperature_2m", r.Temp.Value)
 		setIf(o.Current, "apparent_temperature", r.Feels.Value)
@@ -453,8 +479,15 @@ func (w *WeatherSources) foreca(ctx context.Context, key string, lat, lon float6
 	var h, d struct {
 		Forecast []point `json:"forecast"`
 	}
-	if !w.get(ctx, w.forecaURL+"/api/v1/forecast/hourly/"+loc, with("72"), &h) ||
-		!w.get(ctx, w.forecaURL+"/api/v1/forecast/daily/"+loc, with("14"), &d) {
+	var c struct {
+		Current point `json:"current"`
+	}
+	ok := together(
+		func() bool { return w.get(ctx, w.forecaURL+"/api/v1/forecast/hourly/"+loc, with("72"), &h) },
+		func() bool { return w.get(ctx, w.forecaURL+"/api/v1/forecast/daily/"+loc, with("14"), &d) },
+		func() bool { return w.get(ctx, w.forecaURL+"/api/v1/current/"+loc, with("1"), &c) },
+	)
+	if !ok[0] || !ok[1] {
 		return nil
 	}
 	for _, p := range h.Forecast {
@@ -467,10 +500,7 @@ func (w *WeatherSources) foreca(ctx context.Context, key string, lat, lon float6
 			"temperature_2m_max": p.Max, "temperature_2m_min": p.Min, "precipitation_probability_max": p.Pop, "weather_code": forecaCode(p.Symbol),
 		})
 	}
-	var c struct {
-		Current point `json:"current"`
-	}
-	if w.get(ctx, w.forecaURL+"/api/v1/current/"+loc, with("1"), &c) {
+	if ok[2] {
 		r := c.Current
 		setIf(o.Current, "temperature_2m", r.Temp)
 		setIf(o.Current, "apparent_temperature", r.Feels)

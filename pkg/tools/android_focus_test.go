@@ -75,12 +75,20 @@ func TestRegistryDefsAreDeterministic(t *testing.T) {
 	}
 }
 
-func TestOrderSensitiveActions(t *testing.T) {
-	if !IsOrderSensitive("tap") || !IsOrderSensitive("launch_app") {
-		t.Fatal("ui/app actions must be order sensitive")
+func TestParallelSafe(t *testing.T) {
+	android := func(action string) bool { return ParallelSafe("android", map[string]interface{}{"action": action}) }
+	for _, a := range []string{"query_events", "read_notifications", "brief_data"} {
+		if !android(a) {
+			t.Errorf("%s only reads", a)
+		}
 	}
-	if IsOrderSensitive("query_events") || IsOrderSensitive("read_notifications") {
-		t.Fatal("read-only queries can run in parallel")
+	for _, a := range []string{"tap", "launch_app", "screenshot", "clipboard_read", "search_nearby", "web_search", "create_event", "delete_event"} {
+		if android(a) {
+			t.Errorf("%s must run in order", a)
+		}
+	}
+	if !ParallelSafe("track_packages", nil) || ParallelSafe("track_packages", map[string]interface{}{"sign_in": true}) || ParallelSafe("memory", nil) {
+		t.Error("wrong answer for a non-android tool")
 	}
 }
 
